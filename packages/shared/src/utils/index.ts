@@ -5,18 +5,18 @@
  * @returns 格式化后的字符串 (yyyy/MM/dd HH:mm:ss)
  */
 export const formatDateTime = (date: Date | number | string, locale: string = 'zh-CN'): string => {
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return '';
-  
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(d);
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+
+    return new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    }).format(d);
 };
 
 /**
@@ -25,14 +25,14 @@ export const formatDateTime = (date: Date | number | string, locale: string = 'z
  * @returns 格式化后的字符串 (yyyy/MM/dd)
  */
 export const formatDate = (date: Date | number | string, locale: string = 'zh-CN'): string => {
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return '';
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
 
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+    return new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(d);
 };
 
 /**
@@ -40,7 +40,7 @@ export const formatDate = (date: Date | number | string, locale: string = 'zh-CN
  * @param phone 手机号
  */
 export const isValidPhone = (phone: string): boolean => {
-  return /^1[3-9]\d{9}$/.test(phone);
+    return /^1[3-9]\d{9}$/.test(phone);
 };
 
 /**
@@ -48,5 +48,5 @@ export const isValidPhone = (phone: string): boolean => {
  * @param idCard 身份证号
  */
 export const isValidIdCard = (idCard: string): boolean => {
-  return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(idCard);
+    return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(idCard);
 };
