@@ -1,0 +1,28 @@
+{
+    "name": "@mediask/shared",
+    "version": "0.0.1",
+    "description": "Shared logic and types for MediAsk frontend applications",
+    "main": "dist/index.js",
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "build": "tsup src/index.ts --format cjs,esm --dts",
+        "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+        "lint": "eslint ."
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@eslint/js": "^9.39.1",
+        "@types/node": "^24.10.1",
+        "eslint": "^9.39.1",
+        "globals": "^16.5.0",
+        "tsup": "^8.0.0",
+        "typescript": "~5.9.3",
+        "typescript-eslint": "^8.46.4"
+    },
+    "dependencies": {
+        "axios": "^1.13.2"
+    }
+}

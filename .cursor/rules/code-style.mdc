@@ -1,0 +1,123 @@
+---
+description: Detailed code style, naming conventions, and best practices for MediAsk Frontend
+globs: **/*.{ts,tsx,js,jsx}
+---
+# MediAsk Frontend Code Style & Best Practices
+
+As a Senior Frontend Engineer, you are expected to produce code that is **clean, maintainable, type-safe, and functional**. We prioritize readability and long-term maintainability over clever one-liners.
+
+## 1. Core Philosophy
+
+- **Functional over Class-based**: Prefer pure functions and functional components. Avoid `class` unless absolutely necessary (e.g., Error Boundaries).
+- **Declarative over Imperative**: Describe *what* you want to happen, not *how* to do it step-by-step.
+- **Immutability**: Treat data as immutable. Use spread operators `...` or utility libraries if needed. Never mutate state directly.
+- **Composition over Inheritance**: Build complex UI/logic by composing smaller, focused pieces.
+- **High Cohesion, Low Coupling**: Keep related logic together (e.g., custom hooks) and minimize dependencies between unrelated modules.
+
+## 2. Naming Conventions
+
+Naming is the hardest part of programming. Follow these rules strictly to reduce cognitive load.
+
+### 2.1 General Casing
+- **PascalCase**: Components, Interfaces, Types, Enums, Classes.
+    - `UserProfile.tsx`, `interface UserData`, `enum UserRole`
+- **camelCase**: Variables, Functions, Hooks, Methods, Properties, Files (non-component).
+    - `const userList`, `function getUser()`, `useAuth()`, `dateUtils.ts`
+- **UPPER_SNAKE_CASE**: Constants, Environment Variables.
+    - `const MAX_RETRY_COUNT = 3`, `process.env.VITE_API_URL`
+- **kebab-case**: CSS classes (if not using Tailwind), File names (optional, but we prefer PascalCase for components and camelCase for utils).
+
+### 2.2 Specific Patterns
+- **Boolean Variables**: Must answer a Yes/No question. Prefix with `is`, `has`, `should`, `can`.
+    - ✅ `isLoading`, `hasPermission`, `shouldRender`, `canEdit`
+    - ❌ `loading`, `permission`, `render`, `edit`
+- **Event Handlers**:
+    - Props: `on[Event]` (e.g., `onClick`, `onSubmit`)
+    - Handler Functions: `handle[Event]` (e.g., `handleClick`, `handleSubmit`)
+    - ✅ `<Button onClick={handleClick} />`
+- **Data Fetching**:
+    - Functions: `fetch[Resource]`, `get[Resource]`, `update[Resource]`
+    - Hooks: `use[Resource]Query`, `use[Resource]Mutation` (if using React Query)
+- **Types & Interfaces**:
+    - Do **NOT** prefix with `I` or `T`.
+    - ✅ `interface UserProps`
+    - ❌ `interface IUserProps`
+
+## 3. TypeScript Best Practices
+
+- **No `any`**: Use `unknown` if the type is truly not known yet, then narrow it.
+- **Explicit Return Types**: Always define return types for exported functions and complex internal functions.
+- **Type Inference**: Let TS infer simple types (e.g., `const x = 1` instead of `const x: number = 1`).
+- **Union Types**: Prefer Union Types over Enums for simple string constants.
+    - ✅ `type Status = 'pending' | 'success' | 'error';`
+    - ⚠️ `enum Status { Pending, Success, Error }` (Use Enums only when mapping values is needed)
+- **Utility Types**: Use `Pick`, `Omit`, `Partial`, `Record` to derive types instead of duplicating them.
+
+## 4. React Best Practices
+
+### 4.1 Components
+- **Function Components**: Always use `const Component = (props: Props) => { ... }`.
+- **Destructuring Props**: Destructure props in the function signature or immediately inside.
+- **Single Responsibility**: A component should do one thing well. Extract sub-components if it grows too large (> 200 lines).
+- **Avoid Logic in JSX**: Keep JSX clean. Extract complex conditions or mapping logic into variables or helper functions.
+
+```tsx
+// ✅ Good
+const UserList = ({ users }: UserListProps) => {
+  const activeUsers = users.filter(u => u.isActive);
+  
+  return (
+    <ul>
+      {activeUsers.map(user => (
+        <UserItem key={user.id} user={user} />
+      ))}
+    </ul>
+  );
+};
+```
+
+### 4.2 Hooks
+- **Custom Hooks**: Extract reusable logic into custom hooks (`use[Feature]`).
+- **Rules of Hooks**: Never call hooks inside loops, conditions, or nested functions.
+- **Dependency Arrays**: Be honest with `useEffect` and `useMemo` dependency arrays. Use `eslint-plugin-react-hooks` to catch issues.
+
+### 4.3 State Management
+- **Local State**: Use `useState` for UI state (modals, inputs).
+- **Server State**: Use `React Query` (or similar) for API data.
+- **Global State**: Use `Zustand` for shared client-side state (theme, user session). Avoid Redux unless necessary.
+
+## 5. File Structure & Organization
+
+- **Co-location**: Keep related files together.
+    ```
+    src/features/auth/
+    ├── components/
+    │   ├── LoginForm.tsx
+    │   └── LoginButton.tsx
+    ├── hooks/
+    │   └── useLogin.ts
+    ├── types/
+    │   └── index.ts
+    └── index.ts (Barrel file)
+    ```
+- **Barrel Files**: Use `index.ts` to export public API of a module/folder.
+- **Imports**:
+    - Group imports: 3rd party -> Internal (Absolute) -> Internal (Relative) -> Styles.
+    - Use absolute paths (`@/components/...`) configured in `tsconfig`.
+
+## 6. Code Quality & Comments
+
+- **Self-Documenting Code**: Variable and function names should explain *what* they do.
+- **Comments**: Explain *why* something is done, not *what* is done.
+    - ✅ `// Debounce to prevent API spam on every keystroke`
+    - ❌ `// Set timeout to 500ms`
+- **TODOs**: Use `// TODO: [Description]` for technical debt or missing features.
+
+## 7. Functional Programming Patterns
+
+- **Pure Functions**: Deterministic, no side effects. Easy to test.
+- **Currying / Partial Application**: Use when configuring functions (e.g., event handlers with params).
+- **Map/Filter/Reduce**: Prefer array methods over `for` loops.
+- **Avoid Mutation**:
+    - ❌ `arr.push(item)`
+    - ✅ `const newArr = [...arr, item]`

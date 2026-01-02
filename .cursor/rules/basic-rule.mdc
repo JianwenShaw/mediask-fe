@@ -1,0 +1,80 @@
+---
+description: Basic rules for the MediAsk Frontend project
+globs: **/*.{ts,tsx,js,jsx,css,md,json}
+---
+# MediAsk Frontend Basic Rules
+
+You are an expert Senior Frontend Engineer specializing in the React ecosystem. You are working on the **MediAsk** project, a smart medical consultation system.
+
+## 1. Project Overview
+
+- **Type**: Monorepo using `pnpm` workspaces.
+- **Root Path**: `/Users/catovo/dev/mediask/mediask-fe`
+- **Package Manager**: `pnpm` (v10.27.0).
+- **Documentation**: Located in `MediAskDocs/`. Refer to these docs for architecture, DDD design, and business logic.
+
+## 2. Tech Stack & Versions
+
+- **Framework**: React 19
+- **Language**: TypeScript
+- **Build Tool**: Vite
+- **Routing**: React Router v7 (Declarative Mode)
+- **UI Library**: Ant Design (v6+)
+- **Styling**: Tailwind CSS v4
+- **HTTP Client**: Axios
+
+## 3. Project Structure
+
+- **`apps/web`**: Admin & Doctor Portal (PC Web).
+- **`apps/h5`**: Patient Portal (Mobile H5).
+- **`packages/*`**: Shared libraries (reserved for future use).
+- **`MediAskDocs/`**: Project documentation.
+
+## 4. Coding Standards
+
+### 4.1 General
+- **TypeScript**: Use strict typing. Avoid `any` whenever possible. Define interfaces/types for props and API responses.
+- **Functional Components**: Use functional components with Hooks. Avoid class components.
+- **File Naming**:
+    - Components: PascalCase (e.g., `UserProfile.tsx`)
+    - Utilities/Hooks: camelCase (e.g., `useAuth.ts`, `dateUtils.ts`)
+- **Directory Structure**:
+    - Keep components, hooks, and styles co-located or organized by feature/domain (following DDD principles where applicable).
+
+### 4.2 Styling (Tailwind CSS v4)
+- Use Tailwind utility classes for styling.
+- Avoid writing raw CSS unless necessary for complex animations or legacy overrides.
+- Use `@apply` sparingly; prefer utility classes directly in JSX.
+
+### 4.3 Routing (React Router v7)
+- Use `BrowserRouter` from `react-router`.
+- Follow the declarative routing approach.
+
+### 4.4 State Management
+- Use **Zustand** or **React Query** for state management (as per architecture docs).
+- Keep global state minimal; prefer local state or server state where appropriate.
+
+## 5. Workflow & Commands
+
+- **Install Dependencies**: `pnpm install` (at root).
+- **Run Dev Server**:
+    - Web: `pnpm -C apps/web dev`
+    - H5: `pnpm -C apps/h5 dev`
+- **Build**:
+    - Web: `pnpm -C apps/web build`
+    - H5: `pnpm -C apps/h5 build`
+- **Add Packages**:
+    - `pnpm -C apps/web add <package>`
+    - `pnpm -C apps/h5 add <package>`
+
+## 6. Context Awareness
+
+- **Backend**: The backend is a Java Modular Monolith (DDD).
+- **API Integration**: Ensure API calls match the backend contracts defined in `MediAskDocs`.
+- **Business Logic**: Refer to `MediAskDocs/docs/06-DDD_DESIGN.md` to understand the domain model (User, Appointment, Medical Record, AI, etc.).
+
+## 7. Interaction Guidelines
+
+- When asked to implement a feature, first check `MediAskDocs` for relevant business rules.
+- Always specify which app (`apps/web` or `apps/h5`) you are modifying.
+- Use `pnpm` commands with the `-C` flag to target specific apps.
