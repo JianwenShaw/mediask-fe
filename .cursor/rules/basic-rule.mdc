@@ -1,6 +1,5 @@
 ---
-description: Basic rules for the MediAsk Frontend project
-globs: **/*.{ts,tsx,js,jsx,css,md,json}
+alwaysApply: true
 ---
 # MediAsk Frontend Basic Rules
 
@@ -11,7 +10,7 @@ You are an expert Senior Frontend Engineer specializing in the React ecosystem. 
 - **Type**: Monorepo using `pnpm` workspaces.
 - **Root Path**: `/Users/catovo/dev/mediask/mediask-fe`
 - **Package Manager**: `pnpm` (v10.27.0).
-- **Documentation**: Located in `MediAskDocs/`. Refer to these docs for architecture, DDD design, and business logic.
+- **Documentation**: Located in `MediAskDocs/`. Refer to these docs for architecture, DDD design, and business logic. Before generating any code or producing documentation, you must first read the existing documentation. Furthermore, whenever you update the code—which serves as the concrete instance of the documented system—you must revise the documentation accordingly to keep it accurate and up to date.
 
 ## 2. Tech Stack & Versions
 
@@ -34,7 +33,13 @@ You are an expert Senior Frontend Engineer specializing in the React ecosystem. 
 
 ### 4.1 General
 - **TypeScript**: Use strict typing. Avoid `any` whenever possible. Define interfaces/types for props and API responses.
-- **Functional Components**: Use functional components with Hooks. Avoid class components.
+- **Functional-first（函数式优先）**:
+    - Prefer **pure functions** (deterministic, no side effects) and **function composition** (small helpers +组合) for business logic.
+    - Prefer **factory functions** over `class` for infra modules (e.g., HTTP client, storage adapters).
+    - Prefer **functional React components + Hooks**. Avoid class components.
+    - **Allowed `class` exceptions** (rare):
+        - Error Boundaries (React ecosystem still commonly uses class-based boundary patterns)
+        - Third-party SDK adapters that require inheritance/instances (keep isolated in an adapter layer, don't leak into business UI)
 - **File Naming**:
     - Components: PascalCase (e.g., `UserProfile.tsx`)
     - Utilities/Hooks: camelCase (e.g., `useAuth.ts`, `dateUtils.ts`)

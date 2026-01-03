@@ -50,3 +50,5 @@ export const isValidPhone = (phone: string): boolean => {
 export const isValidIdCard = (idCard: string): boolean => {
     return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(idCard);
 };
+
+export * from './fp';
