@@ -1,0 +1,533 @@
+---
+alwaysApply: true
+---
+我来阅读 MediAskDocs 目录下的文档，分析前端页面设计规则。
+
+[5 tools called]
+
+让我继续阅读其他相关文档来完善前端设计规则。
+
+[3 tools called]
+
+根据我对 MediAskDocs 文档的阅读分析，以下是为 **MediAsk 智能医疗辅助问诊系统** 提炼的前端页面设计规则：
+
+---
+
+# MediAsk 前端页面设计规则 (Frontend Page Design Rules)
+
+## 1. 项目概览与多端架构
+
+### 1.1 多端形态定义
+
+| 端 | 目录 | 形态 | 用户角色 | 部署方式 |
+|---|---|---|---|---|
+| **Web 端** | `apps/web` | PC Web SPA | 管理员 + 医生 | Nginx 静态托管 |
+| **H5 端** | `apps/h5` | 微信公众号内 H5 | 患者 | HTTPS + 业务域名配置 |
+
+### 1.2 技术栈统一
+
+```
+React 19 + TypeScript + Vite + React Router v7 + Ant Design 6 + Tailwind CSS v4 + Axios + Zustand
+```
+
+### 1.3 Monorepo 复用策略
+
+```
+mediask-fe/
+├── apps/
+│   ├── web/        # 医生端 + 管理员端
+│   └── h5/         # 患者端（公众号 H5）
+└── packages/
+    └── shared/     # 共享：API client、types、auth、hooks、constants
+```
+
+---
+
+## 2. 页面模块清单（按角色划分）
+
+### 2.1 患者端（H5）核心页面
+
+| 页面 | 路由建议 | 用例对应 | 优先级 |
+|------|----------|----------|--------|
+| 登录/注册 | `/login` | UC-01 | P0 |
+| AI 预问诊（对话） | `/consult` | UC-02 | P0 |
+| 预问诊摘要 | `/consult/summary` | UC-02 | P0 |
+| 医生/号源查询 | `/doctors` | UC-03 | P0 |
+| 排班详情 | `/doctors/:id/schedule` | UC-03 | P0 |
+| 创建预约 | `/appointment/create` | UC-04 | P0 |
+| 预约支付（模拟） | `/appointment/:id/pay` | UC-05 | P0 |
+| 我的预约列表 | `/my/appointments` | - | P0 |
+| 预约详情/取消 | `/appointment/:id` | UC-06 | P0 |
+| 就诊记录/病历摘要 | `/my/records` | - | P1 |
+
+### 2.2 医生端（Web）核心页面
+
+| 页面 | 路由建议 | 用例对应 | 优先级 |
+|------|----------|----------|--------|
+| 登录 | `/login` | UC-01 | P0 |
+| 工作台首页 | `/dashboard` | - | P0 |
+| 今日预约/接诊列表 | `/workbench` | UC-07 | P0 |
+| 病历书写 | `/emr/:appointmentId/edit` | UC-08 | P0 |
+| 病历归档 | `/emr/:appointmentId/archive` | UC-08 | P0 |
+| 处方开具 | `/prescription/:recordId/create` | UC-09 | P1 |
+| 我的排班 | `/schedule` | - | P1 |
+
+### 2.3 管理员端（Web）核心页面
+
+| 页面 | 路由建议 | 用例对应 | 优先级 |
+|------|----------|----------|--------|
+| 医院/科室管理 | `/admin/hospitals` `/admin/departments` | UC-10 | P1 |
+| 医生管理 | `/admin/doctors` | UC-10 | P1 |
+| 药品字典 | `/admin/drugs` | UC-10 | P1 |
+| 知识库文档管理 | `/admin/knowledge` | UC-11 | P1 |
+| 操作审计日志 | `/admin/audit` | - | P2 |
+| 数据可视化大屏 | `/admin/dashboard` | - | P2 |
+
+---
+
+## 3. 组件设计规范
+
+### 3.1 命名规范
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 页面组件 | PascalCase + `Page` 后缀 | `AppointmentListPage.tsx` |
+| 业务组件 | PascalCase | `DoctorCard.tsx`, `ScheduleCalendar.tsx` |
+| 通用组件 | PascalCase | `LoadingSpinner.tsx`, `EmptyState.tsx` |
+| Hooks | camelCase + `use` 前缀 | `useAuth.ts`, `useAppointment.ts` |
+| Utils | camelCase | `dateUtils.ts`, `formatters.ts` |
+| 类型定义 | PascalCase + 后缀 | `UserDTO`, `AppointmentVO`, `CreateApptRequest` |
+
+### 3.2 目录结构建议（Feature-based）
+
+```
+apps/web/src/
+├── pages/                    # 页面组件
+│   ├── login/
+│   │   └── LoginPage.tsx
+│   ├── workbench/
+│   │   ├── WorkbenchPage.tsx
+│   │   └── components/
+│   │       └── AppointmentCard.tsx
+│   └── emr/
+│       ├── EmrEditPage.tsx
+│       └── hooks/
+│           └── useEmrForm.ts
+├── components/               # 全局共享组件
+│   ├── Layout/
+│   └── common/
+├── hooks/                    # 全局 Hooks
+├── services/                 # API 调用层
+│   ├── api.ts               # Axios 实例
+│   ├── authService.ts
+│   └── appointmentService.ts
+├── stores/                   # Zustand stores
+│   └── authStore.ts
+├── types/                    # TS 类型定义
+├── utils/                    # 工具函数
+└── router/                   # 路由配置
+    └── index.tsx
+```
+
+---
+
+## 4. 路由设计规范
+
+### 4.1 React Router v7 接入
+
+```tsx
+// main.tsx
+import { BrowserRouter } from "react-router";
+import { Routes, Route } from "react-router";
+
+<BrowserRouter>
+  <Routes>
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/" element={<AuthLayout />}>
+      <Route path="dashboard" element={<DashboardPage />} />
+      <Route path="workbench" element={<WorkbenchPage />} />
+    </Route>
+  </Routes>
+</BrowserRouter>
+```
+
+### 4.2 路由守卫（权限控制）
+
+```tsx
+// 示例：基于角色的路由守卫
+const ProtectedRoute: FC<{ roles: UserRole[]; children: ReactNode }> = ({ roles, children }) => {
+  const { user, isLoading } = useAuth();
+  
+  if (isLoading) return <LoadingSpinner />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!roles.includes(user.userType)) return <Navigate to="/403" replace />;
+  
+  return children;
+};
+```
+
+---
+
+## 5. API 交互规范
+
+### 5.1 统一响应体处理
+
+后端接口统一返回：
+
+```typescript
+interface ApiResponse<T> {
+  code: number;      // 0 = 成功
+  msg: string;
+  data: T;
+  traceId: string;
+  timestamp: number;
+}
+```
+
+### 5.2 Axios 拦截器设计
+
+```typescript
+// services/api.ts
+import axios from "axios";
+import { getToken, refreshToken, clearAuth } from "@/stores/authStore";
+
+const api = axios.create({
+  baseURL: "/api/v1",
+  timeout: 10000,
+});
+
+// 请求拦截：注入 Token
+api.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  // 幂等性 Key（POST/PUT/DELETE）
+  if (["post", "put", "delete"].includes(config.method!)) {
+    config.headers["Idempotency-Key"] = crypto.randomUUID();
+  }
+  return config;
+});
+
+// 响应拦截：统一错误处理
+api.interceptors.response.use(
+  (response) => response.data,
+  async (error) => {
+    if (error.response?.status === 401) {
+      // 尝试刷新 Token
+      const refreshed = await refreshToken();
+      if (!refreshed) {
+        clearAuth();
+        window.location.href = "/login";
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+```
+
+### 5.3 认证流程（JWT）
+
+| 接口 | 方法 | 用途 |
+|------|------|------|
+| `/auth/login` | POST | 登录获取 token + refreshToken |
+| `/auth/refresh` | POST | 刷新 accessToken |
+| `/users/me` | GET | 获取当前用户信息 |
+
+**Token 存储策略**：
+- `accessToken`: 内存 (Zustand) + sessionStorage（刷新保持）
+- `refreshToken`: httpOnly Cookie（推荐）或 localStorage（需评估安全）
+
+---
+
+## 6. 样式规范（Tailwind CSS v4）
+
+### 6.1 基本原则
+
+- ✅ 优先使用 Tailwind 原子类
+- ✅ 复杂组件可结合 Ant Design 组件
+- ❌ 避免在组件内写行内 `style`
+- ❌ 避免滥用 `@apply`
+
+### 6.2 主题色建议（医疗系统）
+
+```css
+/* apps/web/src/index.css */
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #1677ff;       /* Ant Design 主色 */
+  --color-success: #52c41a;
+  --color-warning: #faad14;
+  --color-error: #ff4d4f;
+  --color-bg-primary: #f5f5f5;
+  --color-text-primary: #262626;
+}
+```
+
+### 6.3 响应式设计（H5 端）
+
+```tsx
+// H5 适配
+<div className="w-full px-4 sm:px-6 md:px-8">
+  <h1 className="text-lg sm:text-xl md:text-2xl">标题</h1>
+</div>
+```
+
+---
+
+## 7. 状态管理规范
+
+### 7.1 Zustand 全局状态
+
+```typescript
+// stores/authStore.ts
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+interface AuthState {
+  token: string | null;
+  user: UserVO | null;
+  setAuth: (token: string, user: UserVO) => void;
+  clearAuth: () => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      user: null,
+      setAuth: (token, user) => set({ token, user }),
+      clearAuth: () => set({ token: null, user: null }),
+    }),
+    { name: "auth-storage" }
+  )
+);
+```
+
+### 7.2 React Query（服务端状态）
+
+```typescript
+// hooks/useAppointments.ts
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+export const useMyAppointments = () => {
+  return useQuery({
+    queryKey: ["appointments", "my"],
+    queryFn: () => appointmentService.listMyAppointments(),
+    staleTime: 1000 * 60,  // 1 分钟缓存
+  });
+};
+
+export const useCreateAppointment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: appointmentService.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["appointments"] });
+    },
+  });
+};
+```
+
+---
+
+## 8. AI 预问诊页面设计规范
+
+### 8.1 SSE 流式对话实现
+
+```typescript
+// services/aiService.ts
+export const streamConsultation = async (
+  conversationId: string,
+  message: string,
+  onChunk: (chunk: string) => void
+) => {
+  const response = await fetch(`/api/v1/ai/consult/${conversationId}/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${getToken()}`,
+    },
+    body: JSON.stringify({ message }),
+  });
+
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    onChunk(decoder.decode(value));
+  }
+};
+```
+
+### 8.2 对话 UI 设计要点
+
+- 打字机效果展示 AI 回复
+- 消息气泡区分用户/AI
+- 底部固定输入框
+- 安全提示："仅供参考，不能替代医生诊断"
+- 高风险内容（急症/用药）增加红色警告
+
+---
+
+## 9. 表单与校验规范
+
+### 9.1 Ant Design Form 结合
+
+```tsx
+import { Form, Input, Button, message } from "antd";
+
+const LoginForm: FC = () => {
+  const [form] = Form.useForm();
+  const { mutate: login, isPending } = useLogin();
+
+  const onFinish = (values: LoginDTO) => {
+    login(values, {
+      onSuccess: () => message.success("登录成功"),
+      onError: (err) => message.error(err.message),
+    });
+  };
+
+  return (
+    <Form form={form} onFinish={onFinish} layout="vertical">
+      <Form.Item
+        name="account"
+        label="账号"
+        rules={[{ required: true, message: "请输入账号" }]}
+      >
+        <Input placeholder="手机号/用户名" />
+      </Form.Item>
+      <Form.Item
+        name="password"
+        label="密码"
+        rules={[{ required: true, min: 6, message: "密码至少6位" }]}
+      >
+        <Input.Password />
+      </Form.Item>
+      <Button type="primary" htmlType="submit" loading={isPending} block>
+        登录
+      </Button>
+    </Form>
+  );
+};
+```
+
+---
+
+## 10. 错误处理与用户反馈
+
+### 10.1 全局错误边界
+
+```tsx
+// components/ErrorBoundary.tsx
+class ErrorBoundary extends Component<Props, State> {
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <ErrorFallback error={this.state.error} />;
+    }
+    return this.props.children;
+  }
+}
+```
+
+### 10.2 业务错误码映射
+
+```typescript
+// utils/errorCodes.ts
+export const ERROR_MESSAGES: Record<number, string> = {
+  40001: "号源不足，请选择其他时段",
+  40002: "重复挂号，您已预约过该医生",
+  40101: "登录已过期，请重新登录",
+  50001: "系统繁忙，请稍后重试",
+};
+
+export const getErrorMessage = (code: number): string => {
+  return ERROR_MESSAGES[code] ?? "操作失败，请稍后重试";
+};
+```
+
+---
+
+## 11. 安全与隐私规范
+
+### 11.1 敏感数据展示脱敏
+
+```typescript
+// utils/mask.ts
+export const maskPhone = (phone: string): string =>
+  phone.replace(/(\d{3})\d{4}(\d{4})/, "$1****$2");
+
+export const maskIdCard = (idCard: string): string =>
+  idCard.replace(/(\d{6})\d{8}(\d{4})/, "$1********$2");
+```
+
+### 11.2 XSS 防护
+
+- 使用 React 默认的 JSX 转义
+- 禁止使用 `dangerouslySetInnerHTML`（除非 AI 回复需要，需配合 DOMPurify）
+
+---
+
+## 12. 部署与构建规范
+
+### 12.1 SPA 部署要点
+
+- Nginx 配置 **history fallback**：
+
+```nginx
+location / {
+  try_files $uri $uri/ /index.html;
+}
+```
+
+### 12.2 环境变量
+
+```env
+# .env.development
+VITE_API_BASE_URL=http://localhost:8080/api/v1
+
+# .env.production
+VITE_API_BASE_URL=/api/v1
+```
+
+### 12.3 构建命令
+
+```bash
+# Web 端
+pnpm -C apps/web dev      # 开发
+pnpm -C apps/web build    # 构建
+pnpm -C apps/web preview  # 预览
+
+# H5 端
+pnpm -C apps/h5 dev
+pnpm -C apps/h5 build
+```
+
+---
+
+## 13. MVP 验收检查清单
+
+### 13.1 患者端（H5）
+- [ ] 登录/注册可完成
+- [ ] AI 预问诊多轮对话（SSE 流式）
+- [ ] 生成主诉摘要/科室建议
+- [ ] 查询医生与号源
+- [ ] 创建预约 + 模拟支付
+- [ ] 取消预约（释放号源）
+
+### 13.2 医生端（Web）
+- [ ] 登录
+- [ ] 查看今日预约列表
+- [ ] 病历草稿 → 提交 → 归档
+- [ ] 开具最小处方
+
+### 13.3 管理员端（Web）
+- [ ] 药品字典维护
+- [ ] 知识库文档上传 → 解析 → 可检索
