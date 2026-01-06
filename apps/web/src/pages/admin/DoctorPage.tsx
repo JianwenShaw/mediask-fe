@@ -1,0 +1,329 @@
+import React, { useState } from 'react';
+import {
+    Table, Button, Input, Space, Tag, Avatar, Select, Drawer, Form,
+    Row, Col, message, Badge, Tooltip, DatePicker, Dropdown
+} from 'antd';
+import type { TableProps } from 'antd';
+import {
+    PlusOutlined,
+    EditOutlined,
+    StopOutlined,
+    SearchOutlined,
+    UserOutlined,
+    FilterOutlined,
+    MoreOutlined,
+    CheckCircleOutlined,
+    SyncOutlined
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+
+interface Doctor {
+    key: string;
+    id: string;
+    name: string;
+    title: string;
+    department: string;
+    specialty: string;
+    phone: string;
+    status: 'active' | 'leave' | 'inactive';
+    joinDate: string;
+}
+
+const initialDoctors: Doctor[] = [
+    {
+        key: '1',
+        id: 'DOC001',
+        name: '张三',
+        title: '主任医师',
+        department: '心血管内科',
+        specialty: '冠心病、高血压',
+        phone: '13800138000',
+        status: 'active',
+        joinDate: '2010-05-12'
+    },
+    {
+        key: '2',
+        id: 'DOC002',
+        name: '李四',
+        title: '副主任医师',
+        department: '神经外科',
+        specialty: '脑血管病',
+        phone: '13900139000',
+        status: 'leave',
+        joinDate: '2015-08-20'
+    },
+    {
+        key: '3',
+        id: 'DOC003',
+        name: '王五',
+        title: '主治医师',
+        department: '儿科',
+        specialty: '小儿呼吸道感染',
+        phone: '13700137000',
+        status: 'active',
+        joinDate: '2018-03-15'
+    },
+    {
+        key: '4',
+        id: 'DOC004',
+        name: '赵六',
+        title: '住院医师',
+        department: '急诊科',
+        specialty: '急性创伤',
+        phone: '13600136000',
+        status: 'active',
+        joinDate: '2021-07-01'
+    },
+];
+
+const DoctorPage: React.FC = () => {
+    const [doctors, setDoctors] = useState<Doctor[]>(initialDoctors);
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [form] = Form.useForm();
+    const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+
+    const handleAdd = () => {
+        form.resetFields();
+        setIsDrawerOpen(true);
+    };
+
+    const drawerFooter = (
+        <div className="flex justify-end gap-3 px-4 py-3 border-t">
+            <Button onClick={() => setIsDrawerOpen(false)}>取消</Button>
+            <Button type="primary" onClick={() => {
+                form.validateFields().then(values => {
+                    const newDoc = {
+                        ...values,
+                        key: Date.now().toString(),
+                        id: `DOC${Math.floor(Math.random() * 1000)}`,
+                        joinDate: values.joinDate?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD'),
+                        status: 'active'
+                    };
+                    setDoctors([...doctors, newDoc]);
+                    message.success('医生录入成功');
+                    setIsDrawerOpen(false);
+                });
+            }}>提交</Button>
+        </div>
+    );
+
+    const columns: TableProps<Doctor>['columns'] = [
+        {
+            title: '医生信息',
+            key: 'name',
+            fixed: 'left',
+            width: 200,
+            render: (_, record) => (
+                <Space>
+                    <Avatar
+                        icon={<UserOutlined />}
+                        src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${record.id}`}
+                        style={{ backgroundColor: '#f0f2f5' }}
+                    />
+                    <div>
+                        <div className="font-medium text-gray-800">{record.name}</div>
+                        <div className="text-xs text-gray-400">工号: {record.id}</div>
+                    </div>
+                </Space>
+            ),
+        },
+        {
+            title: '职称',
+            dataIndex: 'title',
+            key: 'title',
+            width: 120,
+        },
+        {
+            title: '所属科室',
+            dataIndex: 'department',
+            key: 'department',
+            width: 150,
+            render: (text) => <Tag color="blue">{text}</Tag>,
+        },
+        {
+            title: '擅长领域',
+            dataIndex: 'specialty',
+            key: 'specialty',
+            ellipsis: {
+                showTitle: false,
+            },
+            render: (spec) => (
+                <Tooltip placement="topLeft" title={spec}>
+                    {spec}
+                </Tooltip>
+            ),
+        },
+        {
+            title: '联系方式',
+            dataIndex: 'phone',
+            key: 'phone',
+            width: 150,
+        },
+        {
+            title: '入职日期',
+            dataIndex: 'joinDate',
+            key: 'joinDate',
+            width: 120,
+            sorter: (a, b) => dayjs(a.joinDate).unix() - dayjs(b.joinDate).unix(),
+        },
+        {
+            title: '状态',
+            key: 'status',
+            dataIndex: 'status',
+            width: 100,
+            render: (status: string) => {
+                const config: Record<string, { color: string; text: string }> = {
+                    active: { color: 'success', text: '在职' },
+                    leave: { color: 'warning', text: '休假' },
+                    inactive: { color: 'error', text: '离职' }
+                };
+                const { color, text } = config[status] || config.active;
+                return <Badge status={color as any} text={text} />;
+            },
+        },
+        {
+            title: '操作',
+            key: 'action',
+            fixed: 'right',
+            width: 120,
+            render: () => (
+                <Dropdown menu={{
+                    items: [
+                        { key: 'edit', label: '编辑信息', icon: <EditOutlined /> },
+                        { key: 'schedule', label: '排班管理', icon: <CheckCircleOutlined /> },
+                        { type: 'divider' },
+                        { key: 'stop', label: '停用账号', icon: <StopOutlined />, danger: true },
+                    ]
+                }}>
+                    <Button type="text" icon={<MoreOutlined />} />
+                </Dropdown>
+            ),
+        },
+    ];
+
+    const onSelectChange = (newSelectedRowKeys: React.Key[]) => {
+        setSelectedRowKeys(newSelectedRowKeys);
+    };
+
+    const rowSelection = {
+        selectedRowKeys,
+        onChange: onSelectChange,
+    };
+
+    return (
+        <div className="space-y-4">
+            {/* 筛选与操作栏 */}
+            <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex flex-col gap-4">
+                <div className="flex justify-between items-start">
+                    <div className="font-semibold text-lg">医生列表</div>
+                    <Space>
+                        <Button icon={<SyncOutlined />}>刷新</Button>
+                        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>添加医生</Button>
+                    </Space>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                    <Input prefix={<SearchOutlined className="text-gray-400" />} placeholder="搜索姓名/工号" className="w-48" />
+                    <Select placeholder="选择科室" className="w-36" allowClear options={[
+                        { label: '心血管内科', value: 'cv' },
+                        { label: '神经外科', value: 'ns' },
+                        { label: '儿科', value: 'ped' }
+                    ]} />
+                    <Select placeholder="选择职称" className="w-36" allowClear options={[
+                        { label: '主任医师', value: 'chief' },
+                        { label: '副主任医师', value: 'associate' },
+                        { label: '主治医师', value: 'attending' }
+                    ]} />
+                    <Select placeholder="状态" className="w-32" allowClear options={[
+                        { label: '在职', value: 'active' },
+                        { label: '休假', value: 'leave' }
+                    ]} />
+                    <div className="flex-1"></div>
+                    <Button icon={<FilterOutlined />}>高级筛选</Button>
+                </div>
+            </div>
+
+            {/* 批量操作条 */}
+            {selectedRowKeys.length > 0 && (
+                <div className="bg-blue-50 border border-blue-100 p-3 rounded-lg flex items-center justify-between text-blue-800">
+                    <span className="text-sm">已选择 <b>{selectedRowKeys.length}</b> 位医生</span>
+                    <Space>
+                        <Button size="small" type="link">批量排班</Button>
+                        <Button size="small" type="link">导出数据</Button>
+                        <Button size="small" type="link" danger>批量停用</Button>
+                    </Space>
+                </div>
+            )}
+
+            {/* 数据表格 */}
+            <Table
+                columns={columns}
+                dataSource={doctors}
+                rowSelection={rowSelection}
+                pagination={{ total: 100, pageSize: 10, showSizeChanger: true, showQuickJumper: true }}
+                scroll={{ x: 1200 }}
+                className="bg-white rounded-lg shadow-sm overflow-hidden"
+            />
+
+            {/* 新增医生抽屉 */}
+            <Drawer
+                title="录入新医生"
+                width={600}
+                onClose={() => setIsDrawerOpen(false)}
+                open={isDrawerOpen}
+                footer={drawerFooter}
+            >
+                <Form form={form} layout="vertical">
+                    <Row gutter={16}>
+                        <Col span={12}>
+                            <Form.Item name="name" label="姓名" rules={[{ required: true }]}>
+                                <Input placeholder="请输入姓名" />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item name="phone" label="手机号码" rules={[{ required: true }]}>
+                                <Input placeholder="请输入手机号" />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                    <Row gutter={16}>
+                        <Col span={12}>
+                            <Form.Item name="department" label="所属科室" rules={[{ required: true }]}>
+                                <Select placeholder="请选择科室">
+                                    <Select.Option value="心血管内科">心血管内科</Select.Option>
+                                    <Select.Option value="儿科">儿科</Select.Option>
+                                    <Select.Option value="神经外科">神经外科</Select.Option>
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item name="title" label="职称" rules={[{ required: true }]}>
+                                <Select placeholder="请选择职称">
+                                    <Select.Option value="主任医师">主任医师</Select.Option>
+                                    <Select.Option value="副主任医师">副主任医师</Select.Option>
+                                    <Select.Option value="主治医师">主治医师</Select.Option>
+                                    <Select.Option value="住院医师">住院医师</Select.Option>
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                    <Row gutter={16}>
+                        <Col span={12}>
+                            <Form.Item name="joinDate" label="入职日期">
+                                <DatePicker className="w-full" />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                    <Form.Item name="specialty" label="擅长领域">
+                        <Input.TextArea rows={4} placeholder="例如：擅长心脑血管疾病的诊断与治疗..." />
+                    </Form.Item>
+                    <Form.Item name="remark" label="备注">
+                        <Input.TextArea rows={2} />
+                    </Form.Item>
+                </Form>
+            </Drawer>
+        </div>
+    );
+};
+
+export default DoctorPage;

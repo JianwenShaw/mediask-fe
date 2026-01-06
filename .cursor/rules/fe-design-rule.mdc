@@ -265,6 +265,8 @@ api.interceptors.response.use(
 }
 ```
 
+可以参考Antd如何设置主体色
+
 ### 6.3 响应式设计（H5 端）
 
 ```tsx
