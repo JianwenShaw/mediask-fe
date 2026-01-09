@@ -24,7 +24,7 @@ const AdminLayout: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const {
-        token: { colorBgContainer, borderRadiusLG, colorBgLayout },
+        token: { colorBgContainer, colorBgLayout, colorPrimary },
     } = theme.useToken();
 
     const menuItems = [
@@ -116,17 +116,27 @@ const AdminLayout: React.FC = () => {
                 collapsible
                 collapsed={collapsed}
                 theme="light"
-                className="border-r border-gray-200 shadow-sm z-10"
-                width={240}
+                width={260}
+                className="border-r border-gray-100 shadow-sm z-20"
+                style={{
+                    position: 'fixed',
+                    height: '100vh',
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                }}
             >
-                <div className="flex items-center justify-center h-16 border-b border-gray-100 transition-all duration-200 overflow-hidden">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-md">
+                <div className="flex items-center justify-center h-16 border-b border-dashed border-gray-200 m-2 mt-0">
+                    <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                        <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-lg"
+                            style={{ background: `linear-gradient(135deg, ${colorPrimary}, #3b82f6)` }}
+                        >
                             M
                         </div>
                         {!collapsed && (
-                            <span className="font-bold text-lg text-slate-800 tracking-tight whitespace-nowrap">
-                                MediAsk
+                            <span className="font-bold text-xl text-slate-800 tracking-tight transition-all duration-300">
+                                MediAsk <span className="text-gray-400 font-light text-sm">Admin</span>
                             </span>
                         )}
                     </div>
@@ -136,20 +146,32 @@ const AdminLayout: React.FC = () => {
                     mode="inline"
                     selectedKeys={[location.pathname]}
                     onClick={({ key }) => navigate(key)}
-                    className="border-none mt-2 px-2"
+                    className="border-none px-2 py-2"
                     items={menuItems.map(item => ({
                         ...item,
-                        className: 'rounded-md mb-1'
+                        className: 'my-1 rounded-lg'
                     }))}
                 />
             </Sider>
-            <Layout style={{ background: colorBgLayout }}>
+            <Layout
+                style={{
+                    marginLeft: collapsed ? 80 : 260,
+                    background: '#f4f7fa', // More modern light grey
+                    transition: 'all 0.2s',
+                    minHeight: '100vh'
+                }}
+            >
                 <Header
                     style={{
-                        background: colorBgContainer,
+                        background: 'rgba(255, 255, 255, 0.8)',
+                        backdropFilter: 'blur(8px)',
                         padding: '0 24px',
+                        position: 'sticky',
+                        top: 0,
+                        zIndex: 10,
+                        borderBottom: '1px solid rgba(0,0,0,0.03)'
                     }}
-                    className="flex justify-between items-center sticky top-0 z-10 shadow-sm"
+                    className="flex justify-between items-center"
                 >
                     <div className="flex items-center gap-4">
                         <Button
@@ -158,65 +180,53 @@ const AdminLayout: React.FC = () => {
                             onClick={() => setCollapsed(!collapsed)}
                             style={{
                                 fontSize: '16px',
-                                width: 48,
-                                height: 48,
+                                width: 32,
+                                height: 32,
                             }}
                         />
-                        {/* 顶部搜索框 (占位) */}
-                        <Input
-                            placeholder="搜索功能或页面..."
-                            prefix={<SearchOutlined className="text-gray-400" />}
-                            bordered={false}
-                            className="bg-gray-100/50 hover:bg-gray-100 focus:bg-white transition-colors w-64 rounded-full px-4 hidden md:flex"
-                        />
+                        <Breadcrumb items={getBreadcrumbItems()} className="hidden sm:flex" />
                     </div>
 
-                    <Space size="large">
-                        <Tooltip title="文档中心">
-                            <Button type="text" icon={<QuestionCircleOutlined />} className="text-gray-500" />
-                        </Tooltip>
-                        <Tooltip title="通知">
-                            <Badge count={5} size="small" offset={[-5, 5]}>
-                                <Button type="text" icon={<BellOutlined />} className="text-gray-500" />
-                            </Badge>
-                        </Tooltip>
-                        <Tooltip title="GitHub">
-                            <Button type="text" icon={<GithubOutlined />} className="text-gray-500" />
-                        </Tooltip>
-                        <Dropdown menu={userMenu} placement="bottomRight" arrow>
-                            <div className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-1.5 rounded-lg transition-colors">
-                                <Avatar
-                                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix"
-                                    style={{ backgroundColor: '#1677ff' }}
-                                    icon={<UserOutlined />}
-                                />
-                                <div className="hidden sm:block text-sm">
-                                    <div className="font-medium text-gray-700">Admin User</div>
-                                    <div className="text-xs text-gray-400">System Administrator</div>
+                    <div className="flex items-center gap-2 sm:gap-4">
+                        <div className="hidden md:block">
+                            <Input
+                                placeholder="搜索..."
+                                prefix={<SearchOutlined className="text-gray-400" />}
+                                bordered={false}
+                                className="bg-gray-100/80 hover:bg-gray-100 focus:bg-white transition-all w-48 focus:w-64 rounded-full px-4"
+                            />
+                        </div>
+
+                        <Space size="middle">
+                            <Tooltip title="通知">
+                                <Badge count={3} size="small" offset={[-2, 2]} color={colorPrimary}>
+                                    <Button type="text" shape="circle" icon={<BellOutlined />} />
+                                </Badge>
+                            </Tooltip>
+
+                            <Dropdown menu={userMenu} placement="bottomRight" arrow={{ pointAtCenter: true }}>
+                                <div className="flex items-center gap-2 cursor-pointer hover:bg-gray-50/80 p-1 pr-2 rounded-full transition-colors border border-transparent hover:border-gray-200">
+                                    <Avatar
+                                        src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix"
+                                        style={{ backgroundColor: colorPrimary }}
+                                        size="default"
+                                    />
+                                    <span className="hidden sm:block text-sm font-medium text-gray-700">Administrator</span>
                                 </div>
-                            </div>
-                        </Dropdown>
-                    </Space>
+                            </Dropdown>
+                        </Space>
+                    </div>
                 </Header>
 
-                <Content className="m-6 flex flex-col gap-4">
-                    <Breadcrumb items={getBreadcrumbItems()} />
-
-                    <div
-                        style={{
-                            padding: 24,
-                            minHeight: 360,
-                            background: colorBgContainer,
-                            borderRadius: borderRadiusLG,
-                            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px 0 rgba(0, 0, 0, 0.02)'
-                        }}
-                    >
+                <Content style={{ margin: '24px 24px 0', overflow: 'initial' }}>
+                    {/* Removed the fixed white background wrapper to allow pages to control their canvas */}
+                    <div className="fade-in-up">
                         <Outlet />
                     </div>
                 </Content>
 
-                <Footer style={{ textAlign: 'center', color: '#999', padding: '0 0 24px 0' }}>
-                    MediAsk Intelligent Medical System ©{new Date().getFullYear()} Created by MediAsk Team
+                <Footer style={{ textAlign: 'center', color: '#9ca3af', background: 'transparent' }}>
+                    MediAsk System ©{new Date().getFullYear()}
                 </Footer>
             </Layout>
         </Layout>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Card, Tabs, Modal, Form,
-    Descriptions, message, Popconfirm, Select, Switch, Row, Col
+    Descriptions, message, Popconfirm, Select, Switch, Row, Col,
+    Calendar, Badge, Avatar, List, Tooltip, Divider, Statistic
 } from 'antd';
 import type { TableProps } from 'antd';
 import {
@@ -12,8 +13,13 @@ import {
     HomeOutlined,
     UserOutlined,
     EnvironmentOutlined,
-    BankOutlined
+    BankOutlined,
+    TeamOutlined,
+    ScheduleOutlined,
+    PhoneOutlined,
+    GlobalOutlined
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 
 // --- Types ---
 interface Department {
@@ -25,6 +31,7 @@ interface Department {
     status: 'active' | 'inactive';
     description: string;
     location: string;
+    staffCount: number;
 }
 
 // --- Mock Data ---
@@ -38,6 +45,7 @@ const initialDepartments: Department[] = [
         status: 'active',
         description: '主治各类心血管疾病，包括冠心病、高血压等。',
         location: '门诊楼 3F',
+        staffCount: 24
     },
     {
         key: '2',
@@ -48,6 +56,7 @@ const initialDepartments: Department[] = [
         status: 'active',
         description: '神经系统外科手术治疗。',
         location: '住院部 5F',
+        staffCount: 18
     },
     {
         key: '3',
@@ -58,6 +67,7 @@ const initialDepartments: Department[] = [
         status: 'active',
         description: '儿童常见病诊治及预防保健。',
         location: '儿科楼 1F',
+        staffCount: 32
     },
     {
         key: '4',
@@ -68,6 +78,7 @@ const initialDepartments: Department[] = [
         status: 'active',
         description: '24小时急救服务。',
         location: '急诊楼 1F',
+        staffCount: 45
     }
 ];
 
@@ -107,8 +118,9 @@ const HospitalPage: React.FC = () => {
                 const newDept: Department = {
                     ...values,
                     key: Date.now().toString(),
-                    id: `DEPT${Math.floor(Math.random() * 1000)}`, // Mock ID
-                    status: 'active'
+                    id: `DEPT${Math.floor(Math.random() * 1000)}`,
+                    status: 'active',
+                    staffCount: 0
                 };
                 setDepartments([...departments, newDept]);
                 message.success('创建成功');
@@ -125,44 +137,49 @@ const HospitalPage: React.FC = () => {
     // --- Columns ---
     const columns: TableProps<Department>['columns'] = [
         {
-            title: '科室编码',
-            dataIndex: 'code',
-            key: 'code',
-            width: 100,
-        },
-        {
-            title: '科室名称',
-            dataIndex: 'name',
-            key: 'name',
-            render: (text) => <span className="text-blue-600 font-medium cursor-pointer">{text}</span>,
+            title: '科室信息',
+            key: 'info',
+            width: 250,
+            render: (_: any, record: Department) => (
+                <div className="flex flex-col">
+                    <span className="font-medium text-base text-gray-800">{record.name}</span>
+                    <span className="text-xs text-gray-400">编码: {record.code}</span>
+                </div>
+            )
         },
         {
             title: '负责人',
             dataIndex: 'manager',
             key: 'manager',
+            width: 150,
+            render: (text: string) => (
+                <Space>
+                    <Avatar size="small" icon={<UserOutlined />} className="bg-blue-100 text-blue-600" />
+                    <span>{text}</span>
+                </Space>
+            )
+        },
+        {
+            title: '人员',
+            dataIndex: 'staffCount',
+            key: 'staffCount',
             width: 100,
+            render: (count: number) => <Tag icon={<TeamOutlined />} color="blue">{count} 人</Tag>
         },
         {
             title: '位置',
             dataIndex: 'location',
             key: 'location',
-            width: 120,
-        },
-        {
-            title: '描述',
-            dataIndex: 'description',
-            key: 'description',
-            ellipsis: true,
+            width: 150,
+            render: (text: string) => <Tag icon={<EnvironmentOutlined />}>{text}</Tag>
         },
         {
             title: '状态',
             key: 'status',
             dataIndex: 'status',
             width: 100,
-            render: (status) => (
-                <Tag color={status === 'active' ? 'success' : 'default'}>
-                    {status === 'active' ? '启用中' : '已停用'}
-                </Tag>
+            render: (status: string) => (
+                <Badge status={status === 'active' ? 'success' : 'default'} text={status === 'active' ? '启用' : '停用'} />
             ),
         },
         {
@@ -182,35 +199,64 @@ const HospitalPage: React.FC = () => {
 
     // --- Render Hospital Info ---
     const HospitalInfo = () => (
-        <Card bordered={false} className="shadow-sm">
-            <div className="relative">
-                <Button type="primary" icon={<EditOutlined />} className="absolute right-0 top-0">编辑信息</Button>
-                <Descriptions title="MediAsk 智能互联网医院" bordered column={{ xxl: 2, xl: 2, lg: 2, md: 1, sm: 1, xs: 1 }} labelStyle={{ width: '120px' }}>
-                    <Descriptions.Item label="医院等级"><Tag color="blue">三级甲等</Tag></Descriptions.Item>
-                    <Descriptions.Item label="成立时间">1998-05-12</Descriptions.Item>
-                    <Descriptions.Item label="法人代表">李院长</Descriptions.Item>
-                    <Descriptions.Item label="联系电话">010-88888888</Descriptions.Item>
-                    <Descriptions.Item label="医院地址">北京市朝阳区科技园区智慧路88号</Descriptions.Item>
-                    <Descriptions.Item label="官方网站"><a>https://www.mediask-hospital.com</a></Descriptions.Item>
-                    <Descriptions.Item label="医院简介" span={2}>
-                        MediAsk 智能互联网医院是依托前沿人工智能技术建立的现代化医疗机构。
-                        我们致力于通过 AI 辅助诊断、全流程数字化服务，为患者提供高效、精准、温馨的医疗体验。
-                        医院拥有先进的医疗设备和专家团队，重点建设了心血管、神经外科等国家级重点专科。
-                    </Descriptions.Item>
-                </Descriptions>
+        <div className="space-y-6 animate-fade-in">
+            {/* 顶部 Banner 区 (模拟) */}
+            <div className="relative h-48 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg shadow-md overflow-hidden flex items-center px-8 text-white">
+                <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-10 translate-y-10">
+                    <BankOutlined style={{ fontSize: 300 }} />
+                </div>
+                <div className="z-10 w-full pr-36">
+                    <div className="text-3xl font-bold mb-2">MediAsk 智能互联网医院</div>
+                    <div className="text-blue-100 flex items-center gap-4 text-sm bg-white/10 p-2 rounded-lg backdrop-blur-sm inline-flex flex-wrap">
+                        <span><GlobalOutlined /> https://www.mediask-hospital.com</span>
+                        <Divider type="vertical" className="bg-blue-300 hidden sm:block" />
+                        <span><PhoneOutlined /> 010-88888888</span>
+                        <Divider type="vertical" className="bg-blue-300 hidden sm:block" />
+                        <span><EnvironmentOutlined /> 北京市朝阳区科技园区智慧路88号</span>
+                    </div>
+                </div>
+                <div className="absolute right-8 top-1/2 -translate-y-1/2 z-20">
+                    <Button className="bg-white/20 border-none text-white hover:bg-white/30" icon={<EditOutlined />}>编辑资料</Button>
+                </div>
             </div>
-            <div className="mt-6 flex gap-4">
-                <Card size="small" title="职工统计" className="w-1/3 bg-gray-50">
-                    <div className="text-2xl font-bold">1,240 <span className="text-sm font-normal text-gray-500">人</span></div>
-                </Card>
-                <Card size="small" title="床位总数" className="w-1/3 bg-gray-50">
-                    <div className="text-2xl font-bold">800 <span className="text-sm font-normal text-gray-500">张</span></div>
-                </Card>
-                <Card size="small" title="年门诊量" className="w-1/3 bg-gray-50">
-                    <div className="text-2xl font-bold">120 <span className="text-sm font-normal text-gray-500">万次</span></div>
-                </Card>
-            </div>
-        </Card>
+
+            <Row gutter={24}>
+                <Col span={16}>
+                    <Card title="医院简介" bordered={false} className="shadow-sm h-full">
+                        <p className="leading-7 text-gray-600">
+                            MediAsk 智能互联网医院是依托前沿人工智能技术建立的现代化医疗机构。
+                            我们致力于通过 AI 辅助诊断、全流程数字化服务，为患者提供高效、精准、温馨的医疗体验。
+                            医院拥有先进的医疗设备和专家团队，重点建设了心血管、神经外科等国家级重点专科。
+                            未来三年，我们将致力于打造全流程无纸化、智能化的就医环境，实现 "信息多跑路，患者少跑腿" 的服务宗旨。
+                        </p>
+                        <Divider />
+                        <Descriptions column={2}>
+                            <Descriptions.Item label="医院等级"><Tag color="purple">三级甲等</Tag></Descriptions.Item>
+                            <Descriptions.Item label="成立时间">1998-05-12</Descriptions.Item>
+                            <Descriptions.Item label="法人代表">李院长</Descriptions.Item>
+                            <Descriptions.Item label="经营性质">非营利性医疗机构</Descriptions.Item>
+                        </Descriptions>
+                    </Card>
+                </Col>
+                <Col span={8}>
+                    <div className="flex flex-col gap-4">
+                        <Card bordered={false} className="shadow-sm bg-blue-50/50">
+                            <Statistic title="全院职工总数" value={1240} suffix="人" valueStyle={{ color: '#1677ff' }} />
+                        </Card>
+                        <Card bordered={false} className="shadow-sm bg-green-50/50">
+                            <Statistic title="开放床位" value={800} suffix="张" valueStyle={{ color: '#3f8600' }} />
+                        </Card>
+                        <Card bordered={false} className="shadow-sm bg-orange-50/50">
+                            <Statistic title="年门诊量" value={120} suffix="万次" valueStyle={{ color: '#fa8c16' }} />
+                        </Card>
+                    </div>
+                </Col>
+            </Row>
+
+            <Card title="全院值班概览 (本周)" bordered={false} className="shadow-sm">
+                <Calendar fullscreen={false} onPanelChange={() => { }} />
+            </Card>
+        </div>
     );
 
     return (
@@ -219,23 +265,25 @@ const HospitalPage: React.FC = () => {
                 activeKey={activeTab}
                 onChange={setActiveTab}
                 type="card"
+                className="bg-white p-4 rounded-lg shadow-sm"
                 items={[
                     {
                         key: '1',
                         label: <span><BankOutlined /> 科室管理</span>,
                         children: (
-                            <div className="bg-white p-4 rounded-b-lg shadow-sm border-t-0">
-                                <div className="flex justify-between items-center mb-4">
-                                    <Space>
+                            <div className="pt-2">
+                                <div className="flex justify-between items-center mb-6 bg-gray-50 p-4 rounded-lg border border-gray-100">
+                                    <Space size="middle">
+                                        <span className="font-semibold text-gray-700">筛选：</span>
                                         <Input
                                             prefix={<SearchOutlined className="text-gray-400" />}
                                             placeholder="搜索科室/编码/负责人"
-                                            style={{ width: 300 }}
+                                            className="w-64"
                                             value={searchText}
                                             onChange={e => setSearchText(e.target.value)}
                                             allowClear
                                         />
-                                        <Select defaultValue="all" style={{ width: 120 }} options={[
+                                        <Select defaultValue="all" className="w-32" options={[
                                             { value: 'all', label: '全部状态' },
                                             { value: 'active', label: '启用中' },
                                             { value: 'inactive', label: '已停用' }
@@ -243,7 +291,12 @@ const HospitalPage: React.FC = () => {
                                     </Space>
                                     <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>新增科室</Button>
                                 </div>
-                                <Table columns={columns} dataSource={filteredDepartments} pagination={{ pageSize: 8 }} />
+                                <Table
+                                    columns={columns}
+                                    dataSource={filteredDepartments}
+                                    pagination={{ pageSize: 6 }}
+                                    rowKey="key"
+                                />
                             </div>
                         ),
                     },

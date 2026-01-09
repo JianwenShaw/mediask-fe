@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Upload, Progress, Card,
-    Typography, Modal, Drawer, Statistic, Tooltip, List,
-    Badge, Steps, Divider, Descriptions
+    Typography, Modal, Drawer, Statistic, Tooltip,
+    Badge, Descriptions, Steps, Divider, List
 } from 'antd';
-import type { TableProps, UploadFile } from 'antd';
+import type { TableProps } from 'antd';
 import {
     PlusOutlined, FilePdfOutlined, FileTextOutlined,
     DeleteOutlined, ReloadOutlined, InboxOutlined, FileWordOutlined,
@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons';
 
 const { Dragger } = Upload;
-const { Paragraph, Text, Title } = Typography;
+const { Paragraph, Title, Text } = Typography;
 
 // --- Interfaces ---
 interface KnowledgeDoc {
@@ -82,7 +82,6 @@ const mockChunks: ChunkPreview[] = [
 const KnowledgePage: React.FC = () => {
     const [documents] = useState<KnowledgeDoc[]>(initialDocs);
     const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-    const [fileList, setFileList] = useState<UploadFile[]>([]);
 
     // Drawer & Search States
     const [drawerVisible, setDrawerVisible] = useState(false);
@@ -207,7 +206,7 @@ const KnowledgePage: React.FC = () => {
 
             <div className="flex gap-4 items-start h-full">
                 {/* 左侧：文档管理列表 */}
-                <div className="flex-1 bg-white rounded-lg p-4 shadow-sm border border-gray-100">
+                <div className="flex-1 bg-white rounded-lg p-4 shadow-sm border border-gray-100 min-h-[500px]">
                     <div className="flex justify-between items-center mb-4">
                         <Title level={5} style={{ margin: 0 }}>文档索引管理</Title>
                         <Space>
@@ -278,6 +277,29 @@ const KnowledgePage: React.FC = () => {
                 </div>
             </div>
 
+            {/* 上传模态框 */}
+            <Modal
+                title="上传知识库文档"
+                open={isUploadModalOpen}
+                onCancel={() => setIsUploadModalOpen(false)}
+                footer={null}
+                width={500}
+            >
+                <div className="p-4">
+                    <Dragger
+                        name="file"
+                        multiple={true}
+                        height={180}
+                    >
+                        <p className="ant-upload-drag-icon">
+                            <InboxOutlined className="text-blue-500" />
+                        </p>
+                        <p className="ant-upload-text">点击或拖拽文件到此区域上传</p>
+                        <p className="ant-upload-hint">支持 PDF, Word, Markdown 格式。单个文件不超过 50MB。</p>
+                    </Dragger>
+                </div>
+            </Modal>
+
             {/* 文档详情抽屉 */}
             <Drawer
                 title={currentDoc?.name}
@@ -337,15 +359,6 @@ const KnowledgePage: React.FC = () => {
                     </div>
                 )}
             </Drawer>
-
-            {/* 上传模态框 */}
-            <Modal title="上传新文档" open={isUploadModalOpen} onCancel={() => setIsUploadModalOpen(false)} footer={null}>
-                <Dragger fileList={fileList} onChange={({ fileList }) => setFileList(fileList)} beforeUpload={() => false}>
-                    <p className="ant-upload-drag-icon"><InboxOutlined /></p>
-                    <p className="ant-upload-text">点击或拖拽文件到此区域</p>
-                    <p className="ant-upload-hint">支持 PDF, Markdown, DOCX。建议单个文件小于 20MB</p>
-                </Dragger>
-            </Modal>
         </div>
     );
 };

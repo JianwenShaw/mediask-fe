@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Avatar, Select, Drawer, Form,
-    Row, Col, message, Badge, Tooltip, DatePicker, Dropdown
+    Row, Col, message, Badge, Tooltip, DatePicker, Dropdown, Tabs, Rate, List, Calendar
 } from 'antd';
 import type { TableProps } from 'antd';
 import {
@@ -13,7 +13,10 @@ import {
     FilterOutlined,
     MoreOutlined,
     CheckCircleOutlined,
-    SyncOutlined
+    SyncOutlined,
+    ScheduleOutlined,
+    InfoCircleOutlined,
+    StarOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -79,12 +82,19 @@ const initialDoctors: Doctor[] = [
 const DoctorPage: React.FC = () => {
     const [doctors, setDoctors] = useState<Doctor[]>(initialDoctors);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [detailVisible, setDetailVisible] = useState(false);
+    const [currentDoctor, setCurrentDoctor] = useState<Doctor | null>(null);
     const [form] = Form.useForm();
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
     const handleAdd = () => {
         form.resetFields();
         setIsDrawerOpen(true);
+    };
+
+    const handleViewDetail = (record: Doctor) => {
+        setCurrentDoctor(record);
+        setDetailVisible(true);
     };
 
     const drawerFooter = (
@@ -114,17 +124,19 @@ const DoctorPage: React.FC = () => {
             fixed: 'left',
             width: 200,
             render: (_, record) => (
-                <Space>
-                    <Avatar
-                        icon={<UserOutlined />}
-                        src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${record.id}`}
-                        style={{ backgroundColor: '#f0f2f5' }}
-                    />
-                    <div>
-                        <div className="font-medium text-gray-800">{record.name}</div>
-                        <div className="text-xs text-gray-400">工号: {record.id}</div>
-                    </div>
-                </Space>
+                <div className="group cursor-pointer" onClick={() => handleViewDetail(record)}>
+                    <Space>
+                        <Avatar
+                            icon={<UserOutlined />}
+                            src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${record.id}`}
+                            style={{ backgroundColor: '#f0f2f5' }}
+                        />
+                        <div>
+                            <div className="font-medium text-gray-800 group-hover:text-blue-600 transition-colors">{record.name}</div>
+                            <div className="text-xs text-gray-400">工号: {record.id}</div>
+                        </div>
+                    </Space>
+                </div>
             ),
         },
         {
@@ -186,11 +198,12 @@ const DoctorPage: React.FC = () => {
             key: 'action',
             fixed: 'right',
             width: 120,
-            render: () => (
+            render: (_, record) => (
                 <Dropdown menu={{
                     items: [
+                        { key: 'detail', label: '查看详情', icon: <InfoCircleOutlined />, onClick: () => handleViewDetail(record) },
                         { key: 'edit', label: '编辑信息', icon: <EditOutlined /> },
-                        { key: 'schedule', label: '排班管理', icon: <CheckCircleOutlined /> },
+                        { key: 'schedule', label: '排班管理', icon: <ScheduleOutlined /> },
                         { type: 'divider' },
                         { key: 'stop', label: '停用账号', icon: <StopOutlined />, danger: true },
                     ]
@@ -321,6 +334,100 @@ const DoctorPage: React.FC = () => {
                         <Input.TextArea rows={2} />
                     </Form.Item>
                 </Form>
+            </Drawer>
+
+            {/* 医生详情抽屉 */}
+            <Drawer
+                title="医生档案"
+                width={720}
+                onClose={() => setDetailVisible(false)}
+                open={detailVisible}
+            >
+                {currentDoctor && (
+                    <div className="space-y-6">
+                        <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                            <Avatar size={64} src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${currentDoctor.id}`} style={{ backgroundColor: '#1890ff' }} />
+                            <div>
+                                <h3 className="text-xl font-bold mb-1">{currentDoctor.name} <Tag color="blue">{currentDoctor.title}</Tag></h3>
+                                <p className="text-gray-500 mb-0">{currentDoctor.department} | 工号: {currentDoctor.id}</p>
+                            </div>
+                            <div className="ml-auto text-right">
+                                <div className="text-2xl font-bold text-blue-600">4.9</div>
+                                <Rate disabled defaultValue={4.5} className="text-sm" />
+                                <div className="text-xs text-gray-400">患者评分</div>
+                            </div>
+                        </div>
+
+                        <Tabs items={[
+                            {
+                                key: '1',
+                                label: '基本信息',
+                                children: (
+                                    <div className="grid grid-cols-2 gap-y-4 gap-x-8">
+                                        <div><label className="text-gray-500 block mb-1">手机号码</label>{currentDoctor.phone}</div>
+                                        <div><label className="text-gray-500 block mb-1">入职时间</label>{currentDoctor.joinDate}</div>
+                                        <div className="col-span-2"><label className="text-gray-500 block mb-1">擅长领域</label>{currentDoctor.specialty}</div>
+                                        <div className="col-span-2"><label className="text-gray-500 block mb-1">个人简介</label>从事临床工作20余年，经验丰富，发表SCI论文10余篇。</div>
+                                    </div>
+                                )
+                            },
+                            {
+                                key: '2',
+                                label: '排班表',
+                                children: (
+                                    <List
+                                        header={<div className="font-semibold">本周排班情况</div>}
+                                        bordered
+                                        dataSource={[
+                                            '周一 上午 (门诊) 08:00 - 12:00',
+                                            '周二 下午 (专家) 14:00 - 17:00',
+                                            '周三 上午 (查房) 08:00 - 10:00',
+                                            '周五 全天 (特需) 09:00 - 16:00'
+                                        ]}
+                                        renderItem={item => (
+                                            <List.Item>
+                                                <ScheduleOutlined className="mr-2 text-blue-500" /> {item}
+                                            </List.Item>
+                                        )}
+                                    />
+                                )
+                            },
+                            {
+                                key: '3',
+                                label: '患者评价',
+                                children: (
+                                    <List
+                                        itemLayout="horizontal"
+                                        dataSource={[
+                                            { user: '匿名患者', desc: '医生态度很好，讲解非常耐心。', score: 5, date: '2023-11-01' },
+                                            { user: '李**', desc: '医术高明，药到病除。', score: 5, date: '2023-10-25' },
+                                            { user: '张**', desc: '排队时间太长了，但医生看病很仔细。', score: 4, date: '2023-10-10' },
+                                        ]}
+                                        renderItem={item => (
+                                            <List.Item>
+                                                <List.Item.Meta
+                                                    avatar={<Avatar icon={<UserOutlined />} />}
+                                                    title={
+                                                        <div className="flex justify-between">
+                                                            <span>{item.user}</span>
+                                                            <span className="text-gray-400 text-xs">{item.date}</span>
+                                                        </div>
+                                                    }
+                                                    description={
+                                                        <div>
+                                                            <Rate disabled defaultValue={item.score} className="text-xs mr-2" />
+                                                            {item.desc}
+                                                        </div>
+                                                    }
+                                                />
+                                            </List.Item>
+                                        )}
+                                    />
+                                )
+                            }
+                        ]} />
+                    </div>
+                )}
             </Drawer>
         </div>
     );
