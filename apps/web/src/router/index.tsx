@@ -14,6 +14,7 @@ const HospitalPage = lazy(() => import("../pages/admin/HospitalPage"));
 const DoctorPage = lazy(() => import("../pages/admin/DoctorPage"));
 const DrugPage = lazy(() => import("../pages/admin/DrugPage"));
 const AdminKnowledgePage = lazy(() => import("../pages/admin/KnowledgePage"));
+const AdminSchedulePage = lazy(() => import("../pages/admin/SchedulePage"));
 const DashboardPage = lazy(() => import("../pages/admin/DashboardPage"));
 
 // Lazy load Doctor Pages
@@ -87,6 +88,10 @@ export const router = createBrowserRouter([
             {
                 path: "knowledge",
                 element: <SuspenseLayout><AdminKnowledgePage /></SuspenseLayout>,
+            },
+            {
+                path: "schedule",
+                element: <SuspenseLayout><AdminSchedulePage /></SuspenseLayout>,
             },
         ],
     },

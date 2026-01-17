@@ -27,6 +27,11 @@ export const ADMIN_MENU_ITEMS: MenuProps['items'] = [
         label: '医生管理',
     },
     {
+        key: '/admin/schedule',
+        icon: <CalendarOutlined />,
+        label: '排班管理',
+    },
+    {
         key: '/admin/drugs',
         icon: <MedicineBoxOutlined />,
         label: '药品字典',
