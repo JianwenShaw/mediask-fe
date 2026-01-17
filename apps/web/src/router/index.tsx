@@ -1,29 +1,68 @@
-import { createBrowserRouter } from "react-router";
-import AdminLayout from "../layouts/AdminLayout";
-import HospitalPage from "../pages/admin/HospitalPage";
-import DoctorPage from "../pages/admin/DoctorPage";
-import DrugPage from "../pages/admin/DrugPage";
-import KnowledgePage from "../pages/admin/KnowledgePage";
-import DashboardPage from "../pages/admin/DashboardPage";
+import { lazy, Suspense } from 'react';
+import { createBrowserRouter, Navigate } from "react-router";
+import { Spin } from 'antd';
+import { ProtectedRoute } from '../components/auth/ProtectedRoute';
+import LoginPage from '../pages/auth/LoginPage';
+import RegisterPage from '../pages/auth/RegisterPage';
 
-// Doctor Pages
-import DoctorLayout from "../layouts/DoctorLayout";
-import DoctorDashboardPage from "../pages/doctor/DashboardPage";
-import DoctorPatientPage from "../pages/doctor/PatientPage";
-import DoctorConsultationPage from "../pages/doctor/ConsultationPage";
-import DoctorSchedulePage from "../pages/doctor/SchedulePage";
-import DoctorKnowledgePage from "../pages/doctor/KnowledgePage";
+// Lazy load layouts
+const AdminLayout = lazy(() => import("../layouts/AdminLayout"));
+const DoctorLayout = lazy(() => import("../layouts/DoctorLayout"));
 
-import { Navigate } from "react-router";
+// Lazy load Admin Pages
+const HospitalPage = lazy(() => import("../pages/admin/HospitalPage"));
+const DoctorPage = lazy(() => import("../pages/admin/DoctorPage"));
+const DrugPage = lazy(() => import("../pages/admin/DrugPage"));
+const AdminKnowledgePage = lazy(() => import("../pages/admin/KnowledgePage"));
+const DashboardPage = lazy(() => import("../pages/admin/DashboardPage"));
+
+// Lazy load Doctor Pages
+const DoctorDashboardPage = lazy(() => import("../pages/doctor/DashboardPage"));
+const DoctorPatientPage = lazy(() => import("../pages/doctor/PatientPage"));
+const DoctorConsultationPage = lazy(() => import("../pages/doctor/ConsultationPage"));
+const DoctorSchedulePage = lazy(() => import("../pages/doctor/SchedulePage"));
+const DoctorKnowledgePage = lazy(() => import("../pages/doctor/KnowledgePage"));
+
+// Loading Component
+const PageLoading = () => (
+    <div style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        height: '100%',
+        minHeight: 400
+    }}>
+        <Spin size="large" />
+    </div>
+);
+
+// Suspense Wrapper
+const SuspenseLayout = ({ children }: { children: React.ReactNode }) => (
+    <Suspense fallback={<PageLoading />}>
+        {children}
+    </Suspense>
+);
 
 export const router = createBrowserRouter([
+    {
+        path: "/login",
+        element: <LoginPage />,
+    },
+    {
+        path: "/register",
+        element: <RegisterPage />,
+    },
     {
         path: "/",
         element: <Navigate to="/admin/dashboard" replace />,
     },
     {
         path: "/admin",
-        element: <AdminLayout />,
+        element: (
+            <ProtectedRoute allowedRoles={['admin']}>
+                <SuspenseLayout><AdminLayout /></SuspenseLayout>
+            </ProtectedRoute>
+        ),
         children: [
             {
                 index: true,
@@ -31,29 +70,33 @@ export const router = createBrowserRouter([
             },
             {
                 path: "dashboard",
-                element: <DashboardPage />,
+                element: <SuspenseLayout><DashboardPage /></SuspenseLayout>,
             },
             {
                 path: "hospitals",
-                element: <HospitalPage />,
+                element: <SuspenseLayout><HospitalPage /></SuspenseLayout>,
             },
             {
                 path: "doctors",
-                element: <DoctorPage />,
+                element: <SuspenseLayout><DoctorPage /></SuspenseLayout>,
             },
             {
                 path: "drugs",
-                element: <DrugPage />,
+                element: <SuspenseLayout><DrugPage /></SuspenseLayout>,
             },
             {
                 path: "knowledge",
-                element: <KnowledgePage />,
+                element: <SuspenseLayout><AdminKnowledgePage /></SuspenseLayout>,
             },
         ],
     },
     {
         path: "/doctor",
-        element: <DoctorLayout />,
+        element: (
+            <ProtectedRoute allowedRoles={['doctor']}>
+                <SuspenseLayout><DoctorLayout /></SuspenseLayout>
+            </ProtectedRoute>
+        ),
         children: [
             {
                 index: true,
@@ -61,23 +104,23 @@ export const router = createBrowserRouter([
             },
             {
                 path: "dashboard",
-                element: <DoctorDashboardPage />,
+                element: <SuspenseLayout><DoctorDashboardPage /></SuspenseLayout>,
             },
             {
                 path: "patients",
-                element: <DoctorPatientPage />,
+                element: <SuspenseLayout><DoctorPatientPage /></SuspenseLayout>,
             },
             {
                 path: "consultations",
-                element: <DoctorConsultationPage />,
+                element: <SuspenseLayout><DoctorConsultationPage /></SuspenseLayout>,
             },
             {
                 path: "schedule",
-                element: <DoctorSchedulePage />,
+                element: <SuspenseLayout><DoctorSchedulePage /></SuspenseLayout>,
             },
             {
                 path: "knowledge",
-                element: <DoctorKnowledgePage />,
+                element: <SuspenseLayout><DoctorKnowledgePage /></SuspenseLayout>,
             },
         ],
     },

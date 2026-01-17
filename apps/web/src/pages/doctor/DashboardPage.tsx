@@ -1,13 +1,21 @@
 import React from 'react';
-import { Row, Col, Card, Statistic, List, Avatar, Tag, Button, Timeline, Progress } from 'antd';
+import { Row, Col, Card, Statistic, List, Avatar, Tag, Button, Timeline, Progress, Tooltip, Space } from 'antd';
 import {
     UserOutlined,
     ClockCircleOutlined,
     MessageOutlined,
     CalendarOutlined,
+    PlayCircleOutlined,
+    FileSearchOutlined,
+    ReadOutlined,
+    SettingOutlined,
+    SyncOutlined
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router';
 
 const DoctorDashboardPage: React.FC = () => {
+    const navigate = useNavigate();
+
     // 模拟今日待办数据
     const todos = [
         { title: '待接诊患者', count: 5, color: '#1890ff', icon: <UserOutlined /> },
@@ -24,9 +32,25 @@ const DoctorDashboardPage: React.FC = () => {
         { name: '刘洋', gender: '女', age: 25, time: '11:00', status: 'pending', type: '复诊' },
     ];
 
+    const getStatusTag = (status: string) => {
+        switch (status) {
+            case 'consulting': return <Tag color="processing" icon={<SyncOutlined spin />}>接诊中</Tag>;
+            case 'wating': return <Tag color="warning">候诊中</Tag>;
+            case 'pending': return <Tag color="default">待报道</Tag>;
+            default: return <Tag>未知</Tag>;
+        }
+    };
+
     return (
         <div className="space-y-6">
-            <h2 className="text-2xl font-semibold text-gray-800">早安，Dr. Smith，祝您今天工作愉快！</h2>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
+                <h2 className="text-2xl font-semibold text-gray-800 m-0">早安，Dr. Smith，祝您今天工作愉快！</h2>
+                <div className="mt-4 md:mt-0">
+                    <Button type="primary" size="large" icon={<PlayCircleOutlined />} onClick={() => navigate('/doctor/consultation')}>
+                        开始接诊
+                    </Button>
+                </div>
+            </div>
 
             {/* 核心指标卡片 */}
             <Row gutter={[16, 16]}>
@@ -106,63 +130,94 @@ const DoctorDashboardPage: React.FC = () => {
                     </Card>
                 </Col>
 
-                {/* 右侧：日程与公告 */}
+                {/* 右侧：快捷操作 & 日程与公告 */}
                 <Col xs={24} lg={8}>
-                    <Card title="今日日程" className="shadow-sm border-gray-100 mb-4">
-                        <Timeline
-                            items={[
-                                {
-                                    color: 'blue',
-                                    children: (
-                                        <>
-                                            <div className="font-bold">08:00 - 10:00</div>
-                                            <div>门诊坐诊 (诊室 302)</div>
-                                        </>
-                                    ),
-                                },
-                                {
-                                    color: 'green',
-                                    children: (
-                                        <>
-                                            <div className="font-bold">10:30 - 11:30</div>
-                                            <div>科室例会</div>
-                                        </>
-                                    ),
-                                },
-                                {
-                                    color: 'gray',
-                                    children: (
-                                        <>
-                                            <div className="font-bold">14:00 - 17:00</div>
-                                            <div>在线问诊时段</div>
-                                        </>
-                                    ),
-                                },
-                            ]}
-                        />
-                    </Card>
-
-                    <Card title="工作目标" className="shadow-sm border-gray-100">
-                        <div className="space-y-4">
-                            <div>
-                                <div className="flex justify-between mb-1 text-sm">
-                                    <span>本月接诊量 (85/100)</span>
-                                    <span className="text-blue-500">85%</span>
-                                </div>
-                                <Progress percent={85} showInfo={false} />
-                            </div>
-                            <div>
-                                <div className="flex justify-between mb-1 text-sm">
-                                    <span>患者好评率</span>
-                                    <span className="text-green-500">98%</span>
-                                </div>
-                                <Progress percent={98} status="success" showInfo={false} strokeColor="#52c41a" />
-                            </div>
+                    <Card title="快捷操作" className="shadow-sm border-gray-100 mb-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <Button block size="large" icon={<UserOutlined />} onClick={() => navigate('/doctor/patients')}>
+                                患者管理
+                            </Button>
+                            <Button block size="large" icon={<FileSearchOutlined />}>
+                                病历查询
+                            </Button>
+                            <Button block size="large" icon={<ReadOutlined />}>
+                                知识库
+                            </Button>
+                            <Button block size="large" icon={<SettingOutlined />}>
+                                个人设置
+                            </Button>
                         </div>
                     </Card>
-                </Col>
-            </Row>
-        </div>
+                    <List.Item>
+                        <List.Item.Meta
+                            avatar={<Avatar src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" />}
+                            title={<span>{item.user}</span>}
+                            description={item.query}
+                        />
+                        <div className="text-xs text-gray-400">{item.time}</div>
+                    </List.Item>
+                            )}
+                        />
+                </Card>
+            </Col>
+
+            {/* 右侧：日程与公告 */}
+            <Col xs={24} lg={8}>
+                <Card title="今日日程" className="shadow-sm border-gray-100 mb-4">
+                    <Timeline
+                        items={[
+                            {
+                                color: 'blue',
+                                children: (
+                                    <>
+                                        <div className="font-bold">08:00 - 10:00</div>
+                                        <div>门诊坐诊 (诊室 302)</div>
+                                    </>
+                                ),
+                            },
+                            {
+                                color: 'green',
+                                children: (
+                                    <>
+                                        <div className="font-bold">10:30 - 11:30</div>
+                                        <div>科室例会</div>
+                                    </>
+                                ),
+                            },
+                            {
+                                color: 'gray',
+                                children: (
+                                    <>
+                                        <div className="font-bold">14:00 - 17:00</div>
+                                        <div>在线问诊时段</div>
+                                    </>
+                                ),
+                            },
+                        ]}
+                    />
+                </Card>
+
+                <Card title="工作目标" className="shadow-sm border-gray-100">
+                    <div className="space-y-4">
+                        <div>
+                            <div className="flex justify-between mb-1 text-sm">
+                                <span>本月接诊量 (85/100)</span>
+                                <span className="text-blue-500">85%</span>
+                            </div>
+                            <Progress percent={85} showInfo={false} />
+                        </div>
+                        <div>
+                            <div className="flex justify-between mb-1 text-sm">
+                                <span>患者好评率</span>
+                                <span className="text-green-500">98%</span>
+                            </div>
+                            <Progress percent={98} status="success" showInfo={false} strokeColor="#52c41a" />
+                        </div>
+                    </div>
+                </Card>
+            </Col>
+        </Row>
+        </div >
     );
 };
 

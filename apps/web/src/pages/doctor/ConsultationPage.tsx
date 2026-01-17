@@ -11,7 +11,10 @@ import {
     MoreOutlined,
     UserOutlined,
     VideoCameraOutlined,
-    FileTextOutlined
+    FileTextOutlined,
+    MedicineBoxOutlined,
+    FileAddOutlined,
+    ThunderboltOutlined
 } from '@ant-design/icons';
 
 const DoctorConsultationPage: React.FC = () => {
@@ -117,21 +120,32 @@ const DoctorConsultationPage: React.FC = () => {
                 </div>
 
                 {/* 输入区域 */}
-                <div className="h-40 border-t border-gray-200 p-4 transition-all">
-                    <div className="flex gap-2 mb-2 text-gray-500">
-                        <Tooltip title="表情"><Button type="text" icon={<SmileOutlined />} /></Tooltip>
-                        <Tooltip title="图片"><Button type="text" icon={<PictureOutlined />} /></Tooltip>
-                        <Tooltip title="文件"><Button type="text" icon={<PaperClipOutlined />} /></Tooltip>
+                <div className="h-48 border-t border-gray-200 p-4 transition-all flex flex-col">
+                    <div className="flex justify-between items-center mb-2">
+                        <div className="flex gap-1 text-gray-500">
+                            <Tooltip title="表情"><Button type="text" size="small" icon={<SmileOutlined />} /></Tooltip>
+                            <Tooltip title="图片"><Button type="text" size="small" icon={<PictureOutlined />} /></Tooltip>
+                            <Tooltip title="文件"><Button type="text" size="small" icon={<PaperClipOutlined />} /></Tooltip>
+                            <Divider type="vertical" />
+                            <Tooltip title="开具处方"><Button type="text" size="small" className="text-blue-600" icon={<MedicineBoxOutlined />}>处方</Button></Tooltip>
+                            <Tooltip title="书写病历"><Button type="text" size="small" className="text-green-600" icon={<FileAddOutlined />}>病历</Button></Tooltip>
+                            <Tooltip title="常用语"><Button type="text" size="small" className="text-orange-500" icon={<ThunderboltOutlined />}>常用</Button></Tooltip>
+                        </div>
                     </div>
                     <Input.TextArea
                         placeholder="请输入消息... (Enter 发送)"
-                        className="!border-none !shadow-none !bg-transparent !p-0 !resize-none !focus:shadow-none"
+                        className="!border-none !shadow-none !bg-transparent !p-0 !resize-none !focus:shadow-none flex-1"
                         rows={3}
                         style={{ boxShadow: 'none' }}
                     />
-                    <div className="flex justify-end mt-2">
-                        <div className="text-xs text-gray-400 mr-4 self-center">按 Enter 发送</div>
-                        <Button type="primary" icon={<SendOutlined />}>发送</Button>
+                    <div className="flex justify-between items-center mt-2 border-t border-gray-100 pt-2">
+                        <div className="text-xs text-gray-400">
+                            <Tag color="cyan">AI 辅助输入已就绪</Tag>
+                        </div>
+                        <div className="flex items-center">
+                            <span className="text-xs text-gray-400 mr-3 hidden sm:inline">按 Enter 发送</span>
+                            <Button type="primary" icon={<SendOutlined />}>发送</Button>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -21,6 +21,9 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "baseUrl": ".",
+    "paths": {
+      "@mediask/shared/*": ["../../packages/shared/src/*"]
+    },
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,

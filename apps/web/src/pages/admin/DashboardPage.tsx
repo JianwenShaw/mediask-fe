@@ -14,6 +14,7 @@ import {
     RiseOutlined
 } from '@ant-design/icons';
 import { Link } from 'react-router';
+import { Area, Pie } from '@ant-design/charts';
 
 const { Title, Text } = Typography;
 
@@ -153,6 +154,115 @@ const DashboardPage: React.FC = () => {
                         />
                         <div className="mt-3 text-xs text-gray-400">日均服务时长 3.5分钟</div>
                         <Progress percent={45} showInfo={false} strokeColor="#722ed1" size="small" className="mt-2" />
+                    </Card>
+                </Col>
+            </Row>
+
+            {/* 本周数据概览 */}
+            <Row gutter={[24, 24]}>
+                <Col xs={24} lg={16}>
+                    <Card title="本周接诊流量趋势" bordered={false} className="shadow-sm">
+                        <Area
+                            data={[
+                                { day: '周一', value: 450 },
+                                { day: '周二', value: 600 },
+                                { day: '周三', value: 300 },
+                                { day: '周四', value: 750 },
+                                { day: '周五', value: 500 },
+                                { day: '周六', value: 800 },
+                                { day: '周日', value: 650 },
+                            ]}
+                            xField="day"
+                            yField="value"
+                            height={240}
+                            smooth
+                            areaStyle={() => {
+                                return {
+                                    fill: 'l(270) 0:#1677ff 0.5:#90cbf9 1:rgba(255, 255, 255, 0.2)',
+                                };
+                            }}
+                            line={{
+                                color: '#1677ff',
+                                size: 3,
+                            }}
+                            point={{
+                                size: 5,
+                                shape: 'circle',
+                                style: {
+                                    fill: 'white',
+                                    stroke: '#1677ff',
+                                    lineWidth: 2,
+                                },
+                            }}
+                            xAxis={{
+                                range: [0, 1],
+                                tickLine: null,
+                                label: {
+                                    style: { fill: '#aaa' }
+                                }
+                            }}
+                            yAxis={{
+                                grid: {
+                                    line: {
+                                        style: {
+                                            stroke: '#f0f0f0',
+                                            lineDash: [4, 4],
+                                        },
+                                    },
+                                },
+                            }}
+                            tooltip={{
+                                showMarkers: true,
+                                showCrosshairs: true,
+                                formatter: (data: any) => {
+                                    return { name: '接诊数', value: `${data.value}人次` };
+                                },
+                            }}
+                            animation={{
+                                appear: {
+                                    animation: 'wave-in',
+                                    duration: 1500,
+                                },
+                            }}
+                        />
+                    </Card>
+                </Col>
+                <Col xs={24} lg={8}>
+                    <Card title="科室接诊占比" bordered={false} className="shadow-sm h-full">
+                        <Pie
+                            appendPadding={10}
+                            data={[
+                                { type: '心血管内科', value: 35 },
+                                { type: '呼吸内科', value: 25 },
+                                { type: '儿科', value: 20 },
+                                { type: '其他科室', value: 20 },
+                            ]}
+                            angleField="value"
+                            colorField="type"
+                            radius={0.8}
+                            innerRadius={0.6}
+                            height={200}
+                            label={{
+                                type: 'inner',
+                                offset: '-50%',
+                                content: '{value}%',
+                                style: {
+                                    textAlign: 'center',
+                                    fontSize: 14,
+                                },
+                            }}
+                            statistic={{
+                                title: false,
+                                content: {
+                                    style: {
+                                        whiteSpace: 'pre-wrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                    },
+                                    content: '占比',
+                                },
+                            }}
+                        />
                     </Card>
                 </Col>
             </Row>
