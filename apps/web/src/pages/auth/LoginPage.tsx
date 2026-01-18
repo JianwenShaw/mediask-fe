@@ -3,7 +3,8 @@ import { Form, Input, Button, Card, Tabs, Checkbox, message, theme, Typography }
 import { UserOutlined, LockOutlined, MobileOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Link } from 'react-router';
 import { useAuthStore } from '../../store/useAuthStore';
-import { authApi, type LoginParams } from '../../services/auth';
+import { type LoginParams } from '../../services/auth';
+import { useLogin } from '../../hooks/useAuth';
 
 const { Title, Text } = Typography;
 
@@ -18,14 +19,13 @@ const LoginPage: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { login } = useAuthStore();
-    const [loading, setLoading] = useState(false);
     const [loginType, setLoginType] = useState<'account' | 'mobile'>('account');
+    const loginMutation = useLogin();
 
     // Get return url from location state or default to admin dashboard
     const from = location.state?.from?.pathname || '/admin/dashboard';
 
     const onFinish = async (values: LoginFormValues) => {
-        setLoading(true);
         try {
             if (loginType === 'account') {
                 // 账号密码登录
@@ -34,7 +34,7 @@ const LoginPage: React.FC = () => {
                     password: values.password || '',
                 };
 
-                const response = await authApi.login(params);
+                const response = await loginMutation.mutateAsync(params);
 
                 if (response.code === 0 && response.data) {
                     const {
@@ -93,8 +93,6 @@ const LoginPage: React.FC = () => {
         } catch (error: unknown) {
             const err = error as { msg?: string };
             message.error(err.msg || '登录失败，请重试');
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -198,7 +196,7 @@ const LoginPage: React.FC = () => {
                     </Form.Item>
 
                     <Form.Item>
-                        <Button type="primary" htmlType="submit" loading={loading} block>
+                        <Button type="primary" htmlType="submit" loading={loginMutation.isPending} block>
                             登录
                         </Button>
                     </Form.Item>

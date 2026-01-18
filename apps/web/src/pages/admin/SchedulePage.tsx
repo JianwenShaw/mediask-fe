@@ -21,75 +21,92 @@ import {
     PrinterOutlined
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { useSchedules } from '../../hooks/useSchedule';
+import {
+    getPeriodLabel,
+    getScheduleStatusColor,
+    getScheduleStatusLabel,
+    type PeriodCode,
+    type ScheduleBase,
+} from '../../services/schedule';
 
-// Mock Data
-const DEPARTMENTS = [
-    { label: '心血管内科', value: 'cardiology' },
-    { label: '神经外科', value: 'neurosurgery' },
-    { label: '儿科', value: 'pediatrics' },
-    { label: '急诊科', value: 'emergency' },
-];
-
-const SHIFT_TYPES = {
-    MORNING: { label: '上午', color: 'blue', value: 'morning', time: '08:00 - 12:00', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700' },
-    AFTERNOON: { label: '下午', color: 'orange', value: 'afternoon', time: '14:00 - 17:00', bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-700' },
-    NIGHT: { label: '晚班', color: 'purple', value: 'night', time: '18:00 - 23:00', bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700' },
-    ALL_DAY: { label: '全天', color: 'green', value: 'all_day', time: '08:00 - 17:00', bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-700' },
+const PERIOD_STYLES: Record<PeriodCode, { label: string; time: string; bg: string; border: string; text: string }> = {
+    1: { label: '上午', time: '08:00 - 12:00', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700' },
+    2: { label: '下午', time: '14:00 - 17:00', bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-700' },
+    3: { label: '晚上', time: '18:00 - 23:00', bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700' },
 };
 
-const DOCTORS = [
-    { id: '1', name: '张伟', title: '主任医师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=1' },
-    { id: '2', name: '王芳', title: '副主任医师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=2' },
-    { id: '3', name: '李强', title: '主治医师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=3' },
-    { id: '4', name: '赵敏', title: '住院医师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=4' },
-    { id: '5', name: '陈杰', title: '主治医师', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=5' },
-];
-
-interface ScheduleItem {
-    id: string;
-    departmentId: string;
-    doctorId: string;
-    date: string; // YYYY-MM-DD
-    type: keyof typeof SHIFT_TYPES;
-    room: string;
-}
-
-// Generate some mock schedule
-const generateMockSchedule = (startOfWeek: Dayjs) => {
-    const schedule: ScheduleItem[] = [];
-    DOCTORS.forEach(doc => {
-        for (let i = 0; i < 7; i++) {
-            if (Math.random() > 0.6) {
-                schedule.push({
-                    id: `${doc.id}-${i}`,
-                    departmentId: 'cardiology',
-                    doctorId: doc.id,
-                    date: startOfWeek.add(i, 'day').format('YYYY-MM-DD'),
-                    type: Math.random() > 0.7 ? 'ALL_DAY' : (Math.random() > 0.5 ? 'MORNING' : 'AFTERNOON'),
-                    room: '诊室 20' + (i % 3 + 1)
-                });
-            }
-        }
-    });
-    return schedule;
+type ScheduleItem = ScheduleBase & {
+    departmentId?: number;
+    departmentName?: string;
+    room?: string;
+    doctorTitle?: string;
+    doctorAvatar?: string;
 };
 
 const AdminSchedulePage: React.FC = () => {
     const [currentDate, setCurrentDate] = useState<Dayjs>(dayjs());
-    const [selectedDept, setSelectedDept] = useState('cardiology');
+    const [selectedDept, setSelectedDept] = useState<number | 'all'>('all');
     const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
-    const [scheduleData, setScheduleData] = useState<ScheduleItem[]>(() => generateMockSchedule(dayjs().startOf('week')));
+
+    const dateRange = useMemo(() => {
+        const start = viewMode === 'week' ? currentDate.startOf('week') : currentDate.startOf('month');
+        const end = viewMode === 'week' ? currentDate.endOf('week') : currentDate.endOf('month');
+        return {
+            startDate: start.format('YYYY-MM-DD'),
+            endDate: end.format('YYYY-MM-DD'),
+        };
+    }, [currentDate, viewMode]);
+
+    const scheduleQuery = useSchedules({
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+        departmentId: selectedDept === 'all' ? undefined : selectedDept,
+        pageNum: 1,
+        pageSize: 200,
+    });
+
+    const schedules: ScheduleItem[] = (scheduleQuery.data?.data?.list ?? []) as ScheduleItem[];
+
+    const doctors = useMemo(() => {
+        const map = new Map<number, { id: number; name: string; title?: string; avatar?: string }>();
+        schedules.forEach((item) => {
+            if (!map.has(item.doctorId)) {
+                map.set(item.doctorId, {
+                    id: item.doctorId,
+                    name: item.doctorName || `医生 ${item.doctorId}`,
+                    title: item.doctorTitle,
+                    avatar: item.doctorAvatar,
+                });
+            }
+        });
+        return Array.from(map.values());
+    }, [schedules]);
+
+    const departmentOptions = useMemo(() => {
+        const map = new Map<number, string>();
+        schedules.forEach((item) => {
+            if (item.departmentId && item.departmentName) {
+                map.set(item.departmentId, item.departmentName);
+            }
+        });
+        const options = [{ label: '全部科室', value: 'all' as const }];
+        map.forEach((label, value) => {
+            options.push({ label, value });
+        });
+        return options;
+    }, [schedules]);
 
     // Use Memo to optimize lookup O(1)
     const scheduleMap = useMemo(() => {
-        const map: Record<string, Record<string, ScheduleItem[]>> = {};
-        scheduleData.forEach(item => {
+        const map: Record<number, Record<string, ScheduleItem[]>> = {};
+        schedules.forEach(item => {
             if (!map[item.doctorId]) map[item.doctorId] = {};
-            if (!map[item.doctorId][item.date]) map[item.doctorId][item.date] = [];
-            map[item.doctorId][item.date].push(item);
+            if (!map[item.doctorId][item.scheduleDate]) map[item.doctorId][item.scheduleDate] = [];
+            map[item.doctorId][item.scheduleDate].push(item);
         });
         return map;
-    }, [scheduleData]);
+    }, [schedules]);
 
     // Navigation
     const handlePrev = () => setCurrentDate(currentDate.subtract(1, viewMode === 'week' ? 'week' : 'month'));
@@ -109,7 +126,7 @@ const AdminSchedulePage: React.FC = () => {
     const weekDays = getWeekDays();
 
     // Render Cell for Week View
-    const renderScheduleCell = (doctor: typeof DOCTORS[0], date: Dayjs) => {
+    const renderScheduleCell = (doctor: { id: number }, date: Dayjs) => {
         const dateStr = date.format('YYYY-MM-DD');
         const items = scheduleMap[doctor.id]?.[dateStr] || [];
 
@@ -124,23 +141,36 @@ const AdminSchedulePage: React.FC = () => {
         return (
             <div className="flex flex-col gap-2 min-h-[80px]">
                 {items.map(item => {
-                    const shift = SHIFT_TYPES[item.type];
+                    const periodStyle = PERIOD_STYLES[item.periodCode];
+                    const periodLabel = item.periodDesc || getPeriodLabel(item.periodCode);
+                    const statusLabel = item.statusDesc || getScheduleStatusLabel(item.statusCode);
+                    const booked = Math.max(0, item.totalSlots - item.availableSlots);
                     return (
                         <div key={item.id} className={`
                     p-2.5 rounded-lg border shadow-sm cursor-pointer 
                     transition-all hover:shadow-md hover:-translate-y-0.5
-                    ${shift.bg} ${shift.border} group
+                    ${periodStyle.bg} ${periodStyle.border} group
                 `}>
                             <div className="flex justify-between items-start mb-1">
-                                <span className={`font-semibold text-xs px-1.5 py-0.5 rounded bg-white/60 ${shift.text}`}>
-                                    {shift.label}
+                                <span className={`font-semibold text-xs px-1.5 py-0.5 rounded bg-white/60 ${periodStyle.text}`}>
+                                    {periodLabel}
                                 </span>
+                                <Tag color={getScheduleStatusColor(item.statusCode)} className="m-0">
+                                    {statusLabel}
+                                </Tag>
                             </div>
-                            <div className={`text-xs font-medium mb-0.5 ${shift.text} opacity-90`}>{shift.time}</div>
-                            <div className={`text-xs text-gray-500 flex items-center gap-1`}>
+                            <div className={`text-xs font-medium mb-1 ${periodStyle.text} opacity-90`}>{periodStyle.time}</div>
+                            <div className="text-xs text-gray-500 flex items-center gap-1">
                                 <div className="w-1 h-1 rounded-full bg-gray-400"></div>
-                                {item.room}
+                                号源 {item.availableSlots}/{item.totalSlots}
+                                <span className="text-gray-400">(已约 {booked})</span>
                             </div>
+                            {item.room && (
+                                <div className="text-xs text-gray-500 flex items-center gap-1 mt-1">
+                                    <div className="w-1 h-1 rounded-full bg-gray-400"></div>
+                                    {item.room}
+                                </div>
+                            )}
                         </div>
                     )
                 })}
@@ -155,12 +185,16 @@ const AdminSchedulePage: React.FC = () => {
             key: 'doctor',
             width: 200,
             fixed: 'left' as const,
-            render: (_: any, record: typeof DOCTORS[0]) => (
+            render: (_: any, record: { id: number; name: string; title?: string; avatar?: string }) => (
                 <div className="flex items-center gap-3 pl-2">
-                    <Avatar src={record.avatar} size={44} className="border-2 border-white shadow-sm" />
+                    <Avatar src={record.avatar} size={44} className="border-2 border-white shadow-sm">
+                        {record.name?.slice(0, 1)}
+                    </Avatar>
                     <div className="flex flex-col">
                         <span className="font-semibold text-gray-900 text-[15px]">{record.name}</span>
-                        <Tag bordered={false} className="m-0 mt-1 bg-gray-100 text-gray-500 text-xs px-2 w-fit">{record.title}</Tag>
+                        {record.title && (
+                            <Tag bordered={false} className="m-0 mt-1 bg-gray-100 text-gray-500 text-xs px-2 w-fit">{record.title}</Tag>
+                        )}
                     </div>
                 </div>
             ),
@@ -182,7 +216,7 @@ const AdminSchedulePage: React.FC = () => {
                 key: day.format('YYYY-MM-DD'),
                 width: 170,
                 onCell: () => ({ style: { padding: '8px', verticalAlign: 'top', background: isToday ? '#fafafa' : undefined } }),
-                render: (_: any, record: typeof DOCTORS[0]) => renderScheduleCell(record, day),
+                render: (_: any, record: { id: number }) => renderScheduleCell(record, day),
             };
         })
     ];
@@ -211,7 +245,7 @@ const AdminSchedulePage: React.FC = () => {
                         <Select
                             value={selectedDept}
                             onChange={setSelectedDept}
-                            options={DEPARTMENTS}
+                            options={departmentOptions}
                             style={{ width: 180 }}
                             size="large"
                             variant="filled"
@@ -236,8 +270,8 @@ const AdminSchedulePage: React.FC = () => {
 
                     <div className="flex items-center gap-6">
                         <div className="flex items-center gap-4 text-xs font-medium text-gray-600">
-                            {Object.values(SHIFT_TYPES).map(type => (
-                                <div key={type.value} className="flex items-center gap-2">
+                            {Object.values(PERIOD_STYLES).map(type => (
+                                <div key={type.label} className="flex items-center gap-2">
                                     <span className={`w-2.5 h-2.5 rounded ${type.bg} border ${type.border}`}></span>
                                     <span>{type.label}</span>
                                 </div>
@@ -258,52 +292,69 @@ const AdminSchedulePage: React.FC = () => {
                 {/* Schedule Table */}
                 <Table
                     columns={columns}
-                    dataSource={DOCTORS}
+                    dataSource={doctors}
                     rowKey="id"
                     pagination={false}
                     scroll={{ x: 'max-content' }}
                     size="middle"
                     className="schedule-table"
                     sticky={{ offsetHeader: 0 }}
+                    loading={scheduleQuery.isLoading}
+                    locale={{ emptyText: scheduleQuery.isLoading ? '加载中...' : '暂无排班数据' }}
                 />
             </Card>
 
             {/* 底部统计栏 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-                <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-blue-50/50 hover:bg-blue-50 transition-colors cursor-pointer group">
-                    <Statistic
-                        title={<span className="text-blue-600/70 font-medium">本周总出诊</span>}
-                        value={128}
-                        prefix={<UserOutlined className="p-2 bg-blue-100/50 rounded-lg text-blue-600 mr-2 group-hover:scale-110 transition-transform" />}
-                        valueStyle={{ color: '#2563eb', fontWeight: 600 }}
-                    />
-                </Card>
-                <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-green-50/50 hover:bg-green-50 transition-colors cursor-pointer group">
-                    <Statistic
-                        title={<span className="text-green-600/70 font-medium">专家门诊覆盖率</span>}
-                        value={85}
-                        suffix="%"
-                        prefix={<div className="w-8 h-8 flex items-center justify-center bg-green-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-green-600 text-lg">★</span></div>}
-                        valueStyle={{ color: '#16a34a', fontWeight: 600 }}
-                    />
-                </Card>
-                <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-orange-50/50 hover:bg-orange-50 transition-colors cursor-pointer group">
-                    <Statistic
-                        title={<span className="text-orange-600/70 font-medium">待排班空档</span>}
-                        value={12}
-                        prefix={<div className="w-8 h-8 flex items-center justify-center bg-orange-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-orange-600 text-lg">!</span></div>}
-                        valueStyle={{ color: '#ea580c', fontWeight: 600 }}
-                    />
-                </Card>
-                <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-purple-50/50 hover:bg-purple-50 transition-colors cursor-pointer group">
-                    <Statistic
-                        title={<span className="text-purple-600/70 font-medium">跨科会诊</span>}
-                        value={5}
-                        prefix={<div className="w-8 h-8 flex items-center justify-center bg-purple-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-purple-600 text-lg">⇄</span></div>}
-                        valueStyle={{ color: '#9333ea', fontWeight: 600 }}
-                    />
-                </Card>
-            </div>
+            {(() => {
+                const weekStart = currentDate.startOf('week');
+                const weekEnd = currentDate.endOf('week');
+                const weeklySchedules = schedules.filter((item) =>
+                    dayjs(item.scheduleDate).isBetween(weekStart, weekEnd, 'day', '[]')
+                );
+                const totalSchedules = weeklySchedules.length;
+                const totalSlots = weeklySchedules.reduce((sum, item) => sum + item.totalSlots, 0);
+                const openCount = weeklySchedules.filter((item) => item.statusCode === 1).length;
+                const fullCount = weeklySchedules.filter((item) => item.statusCode === 2).length;
+                const openRate = totalSchedules ? Math.round((openCount / totalSchedules) * 100) : 0;
+
+                return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+                        <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-blue-50/50 hover:bg-blue-50 transition-colors cursor-pointer group">
+                            <Statistic
+                                title={<span className="text-blue-600/70 font-medium">本周排班场次</span>}
+                                value={totalSchedules}
+                                prefix={<UserOutlined className="p-2 bg-blue-100/50 rounded-lg text-blue-600 mr-2 group-hover:scale-110 transition-transform" />}
+                                valueStyle={{ color: '#2563eb', fontWeight: 600 }}
+                            />
+                        </Card>
+                        <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-green-50/50 hover:bg-green-50 transition-colors cursor-pointer group">
+                            <Statistic
+                                title={<span className="text-green-600/70 font-medium">开放排班占比</span>}
+                                value={openRate}
+                                suffix="%"
+                                prefix={<div className="w-8 h-8 flex items-center justify-center bg-green-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-green-600 text-lg">★</span></div>}
+                                valueStyle={{ color: '#16a34a', fontWeight: 600 }}
+                            />
+                        </Card>
+                        <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-orange-50/50 hover:bg-orange-50 transition-colors cursor-pointer group">
+                            <Statistic
+                                title={<span className="text-orange-600/70 font-medium">本周总号源</span>}
+                                value={totalSlots}
+                                prefix={<div className="w-8 h-8 flex items-center justify-center bg-orange-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-orange-600 text-lg">!</span></div>}
+                                valueStyle={{ color: '#ea580c', fontWeight: 600 }}
+                            />
+                        </Card>
+                        <Card bodyStyle={{ padding: '20px' }} className="border-0 shadow-sm bg-purple-50/50 hover:bg-purple-50 transition-colors cursor-pointer group">
+                            <Statistic
+                                title={<span className="text-purple-600/70 font-medium">本周约满排班</span>}
+                                value={fullCount}
+                                prefix={<div className="w-8 h-8 flex items-center justify-center bg-purple-100/50 rounded-lg mr-2 group-hover:scale-110 transition-transform"><span className="text-purple-600 text-lg">⇄</span></div>}
+                                valueStyle={{ color: '#9333ea', fontWeight: 600 }}
+                            />
+                        </Card>
+                    </div>
+                );
+            })()}
 
             <style>{`
         .schedule-table .ant-table-thead > tr > th {

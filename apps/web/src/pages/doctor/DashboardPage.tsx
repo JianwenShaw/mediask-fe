@@ -1,5 +1,5 @@
-import React from 'react';
-import { Row, Col, Card, Statistic, List, Avatar, Tag, Button, Timeline, Progress, Tooltip, Space } from 'antd';
+import React, { useMemo } from 'react';
+import { Row, Col, Card, Statistic, List, Avatar, Tag, Button, Timeline, Progress, Space } from 'antd';
 import {
     UserOutlined,
     ClockCircleOutlined,
@@ -9,42 +9,69 @@ import {
     FileSearchOutlined,
     ReadOutlined,
     SettingOutlined,
-    SyncOutlined
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router';
+import { useDoctorAppointmentsByDate } from '../../hooks/useAppointment';
+import { useDoctorSchedules } from '../../hooks/useSchedule';
+import { useAuthStore } from '../../store/useAuthStore';
+import {
+    getAppointmentStatusColor,
+    getAppointmentStatusLabel,
+    type AppointmentDetailResponse,
+} from '../../services/appointment';
+import type { PeriodCode, ScheduleBase } from '../../services/schedule';
+
+const PERIOD_META: Record<PeriodCode, { label: string; time: string; color: string; bgLight: string }> = {
+    1: { label: '上午', time: '08:00 - 12:00', color: '#3b82f6', bgLight: '#eff6ff' },
+    2: { label: '下午', time: '14:00 - 17:00', color: '#f97316', bgLight: '#fff7ed' },
+    3: { label: '晚上', time: '18:00 - 23:00', color: '#a855f7', bgLight: '#faf5ff' },
+};
 
 const DoctorDashboardPage: React.FC = () => {
     const navigate = useNavigate();
+    const user = useAuthStore((state) => state.user);
+    const doctorId = Number(user?.id ?? 0);
+    const today = dayjs().format('YYYY-MM-DD');
 
-    // 模拟今日待办数据
+    const appointmentQuery = useDoctorAppointmentsByDate(doctorId, { date: today });
+    const todayAppointments: AppointmentDetailResponse[] = appointmentQuery.data?.data ?? [];
+
+    const scheduleQuery = useDoctorSchedules(doctorId, { startDate: today, endDate: today });
+    const todaySchedules: ScheduleBase[] = scheduleQuery.data?.data ?? [];
+
+    const pendingCount = todayAppointments.filter((item) => item.statusCode === 2).length;
+    const confirmCount = todayAppointments.filter((item) => item.statusCode === 1).length;
+    const expiringCount = todayAppointments.filter((item) => {
+        if (!item.apptTime) return false;
+        const time = dayjs(`${item.apptDate} ${item.apptTime}`);
+        const diff = time.diff(dayjs(), 'minute');
+        return diff >= 0 && diff <= 60;
+    }).length;
+
     const todos = [
-        { title: '待接诊患者', count: 5, color: '#1890ff', icon: <UserOutlined /> },
-        { title: '预约确认', count: 3, color: '#faad14', icon: <CalendarOutlined /> },
+        { title: '待接诊患者', count: pendingCount, color: '#1890ff', icon: <UserOutlined /> },
+        { title: '预约确认', count: confirmCount, color: '#faad14', icon: <CalendarOutlined /> },
         { title: '未读咨询', count: 12, color: '#52c41a', icon: <MessageOutlined /> },
-        { title: '即将到期', count: 1, color: '#f5222d', icon: <ClockCircleOutlined /> },
+        { title: '即将到期', count: expiringCount, color: '#f5222d', icon: <ClockCircleOutlined /> },
     ];
 
-    // 模拟候诊列表
-    const watingPatients = [
-        { name: '王晓明', gender: '男', age: 28, time: '09:30', status: 'wating', type: '初诊' },
-        { name: '李淑芬', gender: '女', age: 56, time: '10:00', status: 'wating', type: '复诊' },
-        { name: '张伟', gender: '男', age: 34, time: '10:30', status: 'consulting', type: '初诊' },
-        { name: '刘洋', gender: '女', age: 25, time: '11:00', status: 'pending', type: '复诊' },
-    ];
-
-    const getStatusTag = (status: string) => {
-        switch (status) {
-            case 'consulting': return <Tag color="processing" icon={<SyncOutlined spin />}>接诊中</Tag>;
-            case 'wating': return <Tag color="warning">候诊中</Tag>;
-            case 'pending': return <Tag color="default">待报道</Tag>;
-            default: return <Tag>未知</Tag>;
-        }
-    };
+    const waitingPatients = useMemo(() => {
+        return todayAppointments
+            .filter((item) => item.statusCode === 2)
+            .sort((a, b) => (a.apptTime || '').localeCompare(b.apptTime || ''))
+            .map((item) => ({
+                id: item.id,
+                name: item.patientName,
+                time: item.apptTime || '--:--',
+                statusCode: item.statusCode,
+            }));
+    }, [todayAppointments]);
 
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
-                <h2 className="text-2xl font-semibold text-gray-800 m-0">早安，Dr. Smith，祝您今天工作愉快！</h2>
+                <h2 className="text-2xl font-semibold text-gray-800 m-0">早安，欢迎回来</h2>
                 <div className="mt-4 md:mt-0">
                     <Button type="primary" size="large" icon={<PlayCircleOutlined />} onClick={() => navigate('/doctor/consultation')}>
                         开始接诊
@@ -71,35 +98,37 @@ const DoctorDashboardPage: React.FC = () => {
             <Row gutter={[16, 16]}>
                 {/* 左侧：今日接诊 & 消息 */}
                 <Col xs={24} lg={16}>
-                    <Card title="今日候诊列表" className="shadow-sm border-gray-100" extra={<Button type="link">查看全部</Button>}>
+                    <Card
+                        title="今日候诊列表"
+                        className="shadow-sm border-gray-100"
+                        extra={<Button type="link">查看全部</Button>}
+                        loading={appointmentQuery.isLoading}
+                    >
                         <List
                             itemLayout="horizontal"
-                            dataSource={watingPatients}
+                            dataSource={waitingPatients}
+                            locale={{ emptyText: appointmentQuery.isLoading ? '加载中...' : '暂无候诊患者' }}
                             renderItem={(item) => (
                                 <List.Item
                                     actions={[
-                                        <Button type={item.status === 'consulting' ? 'default' : 'primary'} size="small">
-                                            {item.status === 'consulting' ? '接诊中' : '呼叫'}
-                                        </Button>
+                                        <Button type="primary" size="small">呼叫</Button>
                                     ]}
                                 >
                                     <List.Item.Meta
                                         avatar={
-                                            <Avatar
-                                                style={{ backgroundColor: item.gender === '男' ? '#1890ff' : '#eb2f96' }}
-                                                icon={<UserOutlined />}
-                                            />
+                                            <Avatar style={{ backgroundColor: '#1890ff' }} icon={<UserOutlined />} />
                                         }
                                         title={
                                             <div className="flex items-center gap-2">
                                                 <span className="font-semibold">{item.name}</span>
-                                                <Tag color={item.type === '初诊' ? 'blue' : 'green'}>{item.type}</Tag>
-                                                {item.status === 'consulting' && <Tag color="processing">接诊中</Tag>}
+                                                <Tag color={getAppointmentStatusColor(item.statusCode)}>
+                                                    {getAppointmentStatusLabel(item.statusCode)}
+                                                </Tag>
                                             </div>
                                         }
                                         description={
                                             <div className="text-gray-400 text-xs">
-                                                {item.gender} | {item.age}岁 | 预约时间：{item.time}
+                                                预约时间：{item.time}
                                             </div>
                                         }
                                     />
@@ -148,76 +177,48 @@ const DoctorDashboardPage: React.FC = () => {
                             </Button>
                         </div>
                     </Card>
-                    <List.Item>
-                        <List.Item.Meta
-                            avatar={<Avatar src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" />}
-                            title={<span>{item.user}</span>}
-                            description={item.query}
-                        />
-                        <div className="text-xs text-gray-400">{item.time}</div>
-                    </List.Item>
-                            )}
-                        />
-                </Card>
-            </Col>
 
-            {/* 右侧：日程与公告 */}
-            <Col xs={24} lg={8}>
-                <Card title="今日日程" className="shadow-sm border-gray-100 mb-4">
-                    <Timeline
-                        items={[
-                            {
-                                color: 'blue',
-                                children: (
-                                    <>
-                                        <div className="font-bold">08:00 - 10:00</div>
-                                        <div>门诊坐诊 (诊室 302)</div>
-                                    </>
-                                ),
-                            },
-                            {
-                                color: 'green',
-                                children: (
-                                    <>
-                                        <div className="font-bold">10:30 - 11:30</div>
-                                        <div>科室例会</div>
-                                    </>
-                                ),
-                            },
-                            {
-                                color: 'gray',
-                                children: (
-                                    <>
-                                        <div className="font-bold">14:00 - 17:00</div>
-                                        <div>在线问诊时段</div>
-                                    </>
-                                ),
-                            },
-                        ]}
-                    />
-                </Card>
+                    <Card title="今日日程" className="shadow-sm border-gray-100 mb-4" loading={scheduleQuery.isLoading}>
+                        <Timeline
+                            items={todaySchedules.map((item) => {
+                                const meta = PERIOD_META[item.periodCode as PeriodCode] || PERIOD_META[1];
+                                return {
+                                    color: meta.color,
+                                    children: (
+                                        <>
+                                            <div className="font-bold">{meta.time}</div>
+                                            <div>{meta.label}排班 · 号源 {item.availableSlots}/{item.totalSlots}</div>
+                                        </>
+                                    ),
+                                };
+                            })}
+                        />
+                        {!scheduleQuery.isLoading && todaySchedules.length === 0 && (
+                            <div className="text-xs text-gray-400">今日暂无排班</div>
+                        )}
+                    </Card>
 
-                <Card title="工作目标" className="shadow-sm border-gray-100">
-                    <div className="space-y-4">
-                        <div>
-                            <div className="flex justify-between mb-1 text-sm">
-                                <span>本月接诊量 (85/100)</span>
-                                <span className="text-blue-500">85%</span>
+                    <Card title="工作目标" className="shadow-sm border-gray-100">
+                        <div className="space-y-4">
+                            <div>
+                                <div className="flex justify-between mb-1 text-sm">
+                                    <span>本月接诊量 (85/100)</span>
+                                    <span className="text-blue-500">85%</span>
+                                </div>
+                                <Progress percent={85} showInfo={false} />
                             </div>
-                            <Progress percent={85} showInfo={false} />
-                        </div>
-                        <div>
-                            <div className="flex justify-between mb-1 text-sm">
-                                <span>患者好评率</span>
-                                <span className="text-green-500">98%</span>
+                            <div>
+                                <div className="flex justify-between mb-1 text-sm">
+                                    <span>患者好评率</span>
+                                    <span className="text-green-500">98%</span>
+                                </div>
+                                <Progress percent={98} status="success" showInfo={false} strokeColor="#52c41a" />
                             </div>
-                            <Progress percent={98} status="success" showInfo={false} strokeColor="#52c41a" />
                         </div>
-                    </div>
-                </Card>
-            </Col>
-        </Row>
-        </div >
+                    </Card>
+                </Col>
+            </Row>
+        </div>
     );
 };
 

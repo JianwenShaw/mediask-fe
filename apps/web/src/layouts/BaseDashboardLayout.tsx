@@ -13,7 +13,7 @@ import {
 import { Outlet, useNavigate, useLocation, Link } from 'react-router';
 import type { MenuProps } from 'antd';
 import { useAuthStore } from '../store/useAuthStore';
-import { authApi } from '../services/auth';
+import { useLogout } from '../hooks/useAuth';
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -36,6 +36,7 @@ const BaseDashboardLayout: React.FC<BaseDashboardLayoutProps> = ({
     const navigate = useNavigate();
     const location = useLocation();
     const { user, logout } = useAuthStore();
+    const logoutMutation = useLogout();
     const {
         token: { colorBgContainer, colorBgLayout },
     } = theme.useToken();
@@ -46,7 +47,7 @@ const BaseDashboardLayout: React.FC<BaseDashboardLayoutProps> = ({
 
         // 调用后端登出接口（可选：传入 refreshTokenId 仅登出当前设备）
         try {
-            await authApi.logout({ refreshTokenId: refreshTokenId || undefined });
+            await logoutMutation.mutateAsync({ refreshTokenId: refreshTokenId || undefined });
         } catch {
             // 即使接口失败也清除本地状态
         }

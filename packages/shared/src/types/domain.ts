@@ -5,7 +5,8 @@ import {
     TimePeriod,
     RecordStatus,
     PrescriptionType,
-    PrescriptionStatus
+    PrescriptionStatus,
+    ScheduleStatus
 } from '../constants';
 
 // 基础实体
@@ -66,30 +67,51 @@ export interface Doctor extends BaseEntity {
 // 医生排班
 export interface DoctorSchedule extends BaseEntity {
     doctorId: string;
+    doctorName?: string; // 关联查询时填充
     scheduleDate: string; // YYYY-MM-DD
     timePeriod: TimePeriod;
+    timePeriodDesc?: string;
     totalSlots: number;
     availableSlots: number;
-    status: number; // 1开放 0停诊
+    status: ScheduleStatus;
+    statusCode?: number;
+    statusDesc?: string;
+    slotDurationMinutes?: number;
 
     // 关联字段
     doctor?: Doctor;
+}
+
+// 可预约时段
+export interface AvailableSlot {
+    slotId: string;
+    scheduleId: string;
+    time: string; // HH:mm
+    available: boolean;
 }
 
 // 预约
 export interface Appointment extends BaseEntity {
     apptNo: string;
     patientId: string;
+    patientName?: string; // 关联查询时填充
     doctorId: string;
+    doctorName?: string; // 关联查询时填充
+    departmentId?: string;
+    departmentName?: string;
     scheduleId: string;
     apptDate: string;
     timePeriod: TimePeriod;
+    timePeriodDesc?: string;
     apptTime?: string; // HH:mm
     apptStatus: ApptStatus;
+    statusCode?: number;
+    statusDesc?: string;
     chiefComplaint?: string; // AI生成的主诉
     apptFee: number;
     paidAt?: string;
     visitedAt?: string;
+    payDeadline?: string; // 支付截止时间
 
     // 关联字段
     patient?: User;

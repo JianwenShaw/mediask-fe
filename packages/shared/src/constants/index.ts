@@ -48,3 +48,11 @@ export enum PrescriptionStatus {
     PAID = 'PAID',
     DISPENSED = 'DISPENSED', // 已发药
 }
+
+// 排班状态
+export enum ScheduleStatus {
+    CLOSED = 0, // 停诊
+    OPEN = 1, // 开放
+    FULL = 2, // 约满
+    EXPIRED = 3, // 过期
+}

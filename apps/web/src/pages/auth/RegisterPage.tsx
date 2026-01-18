@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Form, Input, Button, Card, message, theme, Typography, Select, Space } from 'antd';
 import { UserOutlined, LockOutlined, MobileOutlined, MailOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate, Link } from 'react-router';
-import { authApi, type RegisterParams } from '../../services/auth';
+import { type RegisterParams } from '../../services/auth';
+import { useRegister } from '../../hooks/useAuth';
 
 const { Title, Text } = Typography;
 
@@ -17,8 +18,8 @@ interface RegisterFormValues {
 
 const RegisterPage: React.FC = () => {
     const navigate = useNavigate();
-    const [loading, setLoading] = useState(false);
     const [form] = Form.useForm();
+    const registerMutation = useRegister();
 
     const onFinish = async (values: RegisterFormValues) => {
         if (values.password !== values.confirmPassword) {
@@ -26,7 +27,6 @@ const RegisterPage: React.FC = () => {
             return;
         }
 
-        setLoading(true);
         try {
             const params: RegisterParams = {
                 username: values.username,
@@ -36,7 +36,7 @@ const RegisterPage: React.FC = () => {
                 realName: values.realName,
             };
 
-            const response = await authApi.register(params);
+            const response = await registerMutation.mutateAsync(params);
 
             if (response.code === 0) {
                 message.success('注册成功，请登录');
@@ -47,8 +47,6 @@ const RegisterPage: React.FC = () => {
         } catch (error: unknown) {
             const err = error as { msg?: string };
             message.error(err.msg || '注册失败，请重试');
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -165,7 +163,7 @@ const RegisterPage: React.FC = () => {
                     </Form.Item>
 
                     <Form.Item>
-                        <Button type="primary" htmlType="submit" loading={loading} block>
+                        <Button type="primary" htmlType="submit" loading={registerMutation.isPending} block>
                             注册
                         </Button>
                     </Form.Item>
