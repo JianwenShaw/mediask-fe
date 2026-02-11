@@ -15,6 +15,8 @@ const DoctorPage = lazy(() => import("../pages/admin/DoctorPage"));
 const DrugPage = lazy(() => import("../pages/admin/DrugPage"));
 const AdminKnowledgePage = lazy(() => import("../pages/admin/KnowledgePage"));
 const AdminSchedulePage = lazy(() => import("../pages/admin/SchedulePage"));
+const AdminAuditPage = lazy(() => import("../pages/admin/AuditPage"));
+const AdminStatisticsPage = lazy(() => import("../pages/admin/StatisticsPage"));
 const DashboardPage = lazy(() => import("../pages/admin/DashboardPage"));
 
 // Lazy load Doctor Pages
@@ -23,6 +25,8 @@ const DoctorPatientPage = lazy(() => import("../pages/doctor/PatientPage"));
 const DoctorConsultationPage = lazy(() => import("../pages/doctor/ConsultationPage"));
 const DoctorSchedulePage = lazy(() => import("../pages/doctor/SchedulePage"));
 const DoctorKnowledgePage = lazy(() => import("../pages/doctor/KnowledgePage"));
+const DoctorEMRPage = lazy(() => import("../pages/doctor/EMRPage"));
+const DoctorPrescriptionPage = lazy(() => import("../pages/doctor/PrescriptionPage"));
 
 // Loading Component
 const PageLoading = () => (
@@ -93,6 +97,14 @@ export const router = createBrowserRouter([
                 path: "schedule",
                 element: <SuspenseLayout><AdminSchedulePage /></SuspenseLayout>,
             },
+            {
+                path: "audit",
+                element: <SuspenseLayout><AdminAuditPage /></SuspenseLayout>,
+            },
+            {
+                path: "statistics",
+                element: <SuspenseLayout><AdminStatisticsPage /></SuspenseLayout>,
+            },
         ],
     },
     {
@@ -126,6 +138,14 @@ export const router = createBrowserRouter([
             {
                 path: "knowledge",
                 element: <SuspenseLayout><DoctorKnowledgePage /></SuspenseLayout>,
+            },
+            {
+                path: "emr",
+                element: <SuspenseLayout><DoctorEMRPage /></SuspenseLayout>,
+            },
+            {
+                path: "prescription",
+                element: <SuspenseLayout><DoctorPrescriptionPage /></SuspenseLayout>,
             },
         ],
     },

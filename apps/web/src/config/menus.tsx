@@ -6,7 +6,10 @@ import {
     ReadOutlined,
     DashboardOutlined,
     MessageOutlined,
-    CalendarOutlined
+    CalendarOutlined,
+    BarChartOutlined,
+    SafetyCertificateOutlined,
+    FileTextOutlined
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 
@@ -41,6 +44,16 @@ export const ADMIN_MENU_ITEMS: MenuProps['items'] = [
         icon: <ReadOutlined />,
         label: '知识库管理',
     },
+    {
+        key: '/admin/statistics',
+        icon: <BarChartOutlined />,
+        label: '数据统计',
+    },
+    {
+        key: '/admin/audit',
+        icon: <SafetyCertificateOutlined />,
+        label: '审计日志',
+    },
 ];
 
 export const DOCTOR_MENU_ITEMS: MenuProps['items'] = [
@@ -69,6 +82,16 @@ export const DOCTOR_MENU_ITEMS: MenuProps['items'] = [
         icon: <ReadOutlined />,
         label: '医学知识库',
     },
+    {
+        key: '/doctor/emr',
+        icon: <FileTextOutlined />,
+        label: '电子病历',
+    },
+    {
+        key: '/doctor/prescription',
+        icon: <MedicineBoxOutlined />,
+        label: '电子处方',
+    },
 ];
 
 export const ADMIN_BREADCRUMB_MAP: Record<string, string> = {
@@ -86,5 +109,7 @@ export const DOCTOR_BREADCRUMB_MAP: Record<string, string> = {
     consultations: '在线问诊',
     schedule: '我的排班',
     knowledge: '医学知识库',
+    emr: '电子病历',
+    prescription: '电子处方',
     doctor: '医生工作站'
 };

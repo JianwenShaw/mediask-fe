@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Upload, Progress, Card,
     Typography, Modal, Drawer, Statistic, Tooltip,
-    Badge, Descriptions, Steps, Divider, List
+    Badge, Descriptions, Steps, Divider, List, Tabs, Form, Select, Slider, Switch, Row, Col
 } from 'antd';
 import type { TableProps } from 'antd';
 import {
@@ -15,6 +15,80 @@ import {
 
 const { Dragger } = Upload;
 const { Paragraph, Title, Text } = Typography;
+
+const RAGConfigPanel = () => {
+    const [form] = Form.useForm();
+    return (
+        <div className="p-6 max-w-3xl">
+            <Card title="检索生成 (RAG) 参数配置" bordered={false} className="shadow-sm">
+                <Form
+                    form={form}
+                    layout="vertical"
+                    initialValues={{
+                        topK: 5,
+                        threshold: 0.6,
+                        model: 'gpt-3.5-turbo',
+                        temperature: 0.7,
+                        rerank: true
+                    }}
+                >
+                    <Row gutter={24}>
+                        <Col span={12}>
+                            <Form.Item label="召回数量 (TopK)" name="topK" help="单次检索召回的文本片段数量">
+                                <Slider min={1} max={20} marks={{ 1: '1', 5: '5', 10: '10', 20: '20' }} />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item label="相似度阈值 (Threshold)" name="threshold" help="低于该相似度的片段将被过滤">
+                                <Slider min={0} max={1} step={0.1} marks={{ 0: '0', 0.5: '0.5', 0.8: '0.8' }} />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Divider />
+
+                    <Row gutter={24}>
+                        <Col span={12}>
+                            <Form.Item label="生成模型 (LLM)" name="model">
+                                <Select options={[
+                                    { label: 'GPT-3.5 Turbo', value: 'gpt-3.5-turbo' },
+                                    { label: 'GPT-4', value: 'gpt-4' },
+                                    { label: 'Claude 3 Opus', value: 'claude-3-opus' },
+                                    { label: 'DeepSeek Chat', value: 'deepseek-chat' },
+                                ]} />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item label="随机性 (Temperature)" name="temperature">
+                                <Slider min={0} max={1} step={0.1} />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Form.Item label="高级选项" className="mb-0">
+                        <Space direction="vertical">
+                            <Form.Item name="rerank" valuePropName="checked" noStyle>
+                                <Switch checkedChildren="开启重排序 (Rerank)" unCheckedChildren="关闭重排序" />
+                            </Form.Item>
+                            <div className="text-xs text-gray-400">重排序可以显著显著提高检索结果的相关性，但会增加延迟。</div>
+                        </Space>
+                    </Form.Item>
+
+                    <Divider />
+
+                    <Form.Item label="系统提示词 (System Prompt)" name="prompt">
+                        <Input.TextArea rows={4} placeholder="你是一个医疗助手..." defaultValue="你是一个专业的医疗AI助手。请基于提供的上下文回答用户的问题。如果上下文中没有答案，请明确告知用户。请勿编造事实。" />
+                    </Form.Item>
+
+                    <Form.Item>
+                        <Button type="primary" htmlType="submit">保存配置</Button>
+                        <Button style={{ marginLeft: 8 }}>重置默认</Button>
+                    </Form.Item>
+                </Form>
+            </Card>
+        </div>
+    );
+};
 
 // --- Interfaces ---
 interface KnowledgeDoc {
@@ -175,107 +249,121 @@ const KnowledgePage: React.FC = () => {
     ];
 
     return (
-        <div className="h-full flex flex-col space-y-4">
-
-            {/* 顶部核心指标 */}
-            <div className="grid grid-cols-4 gap-4">
-                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                    <Statistic title="知识库文档总数" value={182} prefix={<FileTextOutlined />} />
-                </Card>
-                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                    <Statistic title="总向量切片数 (Chunks)" value={45200} prefix={<DatabaseOutlined />} />
-                </Card>
-                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                    <Statistic title="平均检索延迟" value={120} suffix="ms" prefix={<ThunderboltOutlined className="text-yellow-500" />} />
-                </Card>
-                <Card bordered={false} size="small" className="shadow-none border border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50">
-                    <div className="flex justify-between items-center h-full">
-                        <div>
-                            <div className="text-gray-500 text-xs">向量数据库状态</div>
-                            <div className="text-green-600 font-bold flex items-center gap-1">
-                                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                                Running
+        <div className="h-full flex flex-col space-y-4 bg-white p-4 rounded-lg">
+            <Tabs defaultActiveKey="1" items={[
+                {
+                    key: '1',
+                    label: '知识库管理',
+                    children: (
+                        <div className="flex flex-col space-y-4">
+                            {/* 顶部核心指标 */}
+                            <div className="grid grid-cols-4 gap-4">
+                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
+                                    <Statistic title="知识库文档总数" value={182} prefix={<FileTextOutlined />} />
+                                </Card>
+                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
+                                    <Statistic title="总向量切片数 (Chunks)" value={45200} prefix={<DatabaseOutlined />} />
+                                </Card>
+                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
+                                    <Statistic title="平均检索延迟" value={120} suffix="ms" prefix={<ThunderboltOutlined className="text-yellow-500" />} />
+                                </Card>
+                                <Card bordered={false} size="small" className="shadow-none border border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50">
+                                    <div className="flex justify-between items-center h-full">
+                                        <div>
+                                            <div className="text-gray-500 text-xs">向量数据库状态</div>
+                                            <div className="text-green-600 font-bold flex items-center gap-1">
+                                                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                                                Running
+                                            </div>
+                                        </div>
+                                        <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setIsUploadModalOpen(true)}>
+                                            上传文档
+                                        </Button>
+                                    </div>
+                                </Card>
                             </div>
-                        </div>
-                        <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setIsUploadModalOpen(true)}>
-                            上传文档
-                        </Button>
-                    </div>
-                </Card>
-            </div>
 
-            <div className="flex gap-4 items-start h-full">
-                {/* 左侧：文档管理列表 */}
-                <div className="flex-1 bg-white rounded-lg p-4 shadow-sm border border-gray-100 min-h-[500px]">
-                    <div className="flex justify-between items-center mb-4">
-                        <Title level={5} style={{ margin: 0 }}>文档索引管理</Title>
-                        <Space>
-                            <Input prefix={<SearchOutlined />} placeholder="搜索文档" className="w-48" />
-                            <Button icon={<ReloadOutlined />}>刷新</Button>
-                        </Space>
-                    </div>
-                    <Table
-                        columns={columns}
-                        dataSource={documents}
-                        pagination={{ pageSize: 6 }}
-                        rowKey="key"
-                    />
-                </div>
-
-                {/* 右侧：语义检索实验室 */}
-                <div className="w-96 bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col h-[600px]">
-                    <div className="p-4 border-b border-gray-100 bg-gray-50/50 rounded-t-lg">
-                        <div className="font-semibold flex items-center gap-2">
-                            <ExperimentOutlined className="text-purple-600" /> 语义检索实验室
-                        </div>
-                        <div className="text-xs text-gray-400 mt-1">模拟 AI 问答，测试知识库召回效果</div>
-                    </div>
-
-                    <div className="p-4 border-b border-gray-100">
-                        <Input.Search
-                            placeholder="输入测试问题，例如：高血压症状"
-                            enterButton={<Button type="primary" icon={<SearchOutlined />}>检索</Button>}
-                            size="large"
-                            value={testQuery}
-                            onChange={e => setTestQuery(e.target.value)}
-                            onSearch={handleTestSearch}
-                            loading={isSearching}
-                        />
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
-                        {!isSearching && searchResults.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                                <RobotOutlined style={{ fontSize: 40, marginBottom: 10, opacity: 0.5 }} />
-                                <div>暂无测试结果</div>
-                                <div className="text-xs mt-1">请输入问题以测试召回质量</div>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                <div className="text-xs text-gray-500 mb-2">
-                                    检索到 {searchResults.length} 个相关片段 (耗时 128ms)
+                            <div className="flex gap-4 items-start h-full">
+                                {/* 左侧：文档管理列表 */}
+                                <div className="flex-1 bg-white rounded-lg p-4 shadow-sm border border-gray-100 min-h-[500px]">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <Title level={5} style={{ margin: 0 }}>文档索引管理</Title>
+                                        <Space>
+                                            <Input prefix={<SearchOutlined />} placeholder="搜索文档" className="w-48" />
+                                            <Button icon={<ReloadOutlined />}>刷新</Button>
+                                        </Space>
+                                    </div>
+                                    <Table
+                                        columns={columns}
+                                        dataSource={documents}
+                                        pagination={{ pageSize: 6 }}
+                                        rowKey="key"
+                                    />
                                 </div>
-                                {searchResults.map((item, idx) => (
-                                    <Card
-                                        key={idx}
-                                        size="small"
-                                        bordered={false}
-                                        className="shadow-sm border border-indigo-100"
-                                        title={<div className="flex justify-between text-xs">
-                                            <Tag color="blue">Chunk #{item.id}</Tag>
-                                            {item.score && <Tag color={item.score > 0.8 ? 'green' : 'orange'}>相似度: {(item.score * 100).toFixed(1)}%</Tag>}
-                                        </div>}
-                                    >
-                                        <Paragraph ellipsis={{ rows: 3, expandable: true, symbol: '展开' }} className="text-xs text-gray-600 mb-0">
-                                            {item.content}
-                                        </Paragraph>
-                                    </Card>
-                                ))}
+
+                                {/* 右侧：语义检索实验室 */}
+                                <div className="w-96 bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col h-[600px]">
+                                    <div className="p-4 border-b border-gray-100 bg-gray-50/50 rounded-t-lg">
+                                        <div className="font-semibold flex items-center gap-2">
+                                            <ExperimentOutlined className="text-purple-600" /> 语义检索实验室
+                                        </div>
+                                        <div className="text-xs text-gray-400 mt-1">模拟 AI 问答，测试知识库召回效果</div>
+                                    </div>
+
+                                    <div className="p-4 border-b border-gray-100">
+                                        <Input.Search
+                                            placeholder="输入测试问题，例如：高血压症状"
+                                            enterButton={<Button type="primary" icon={<SearchOutlined />}>检索</Button>}
+                                            size="large"
+                                            value={testQuery}
+                                            onChange={e => setTestQuery(e.target.value)}
+                                            onSearch={handleTestSearch}
+                                            loading={isSearching}
+                                        />
+                                    </div>
+
+                                    <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
+                                        {!isSearching && searchResults.length === 0 ? (
+                                            <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                                                <RobotOutlined style={{ fontSize: 40, marginBottom: 10, opacity: 0.5 }} />
+                                                <div>暂无测试结果</div>
+                                                <div className="text-xs mt-1">请输入问题以测试召回质量</div>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-3">
+                                                <div className="text-xs text-gray-500 mb-2">
+                                                    检索到 {searchResults.length} 个相关片段 (耗时 128ms)
+                                                </div>
+                                                {searchResults.map((item, idx) => (
+                                                    <Card
+                                                        key={idx}
+                                                        size="small"
+                                                        bordered={false}
+                                                        className="shadow-sm border border-indigo-100"
+                                                        title={<div className="flex justify-between text-xs">
+                                                            <Tag color="blue">Chunk #{item.id}</Tag>
+                                                            {item.score && <Tag color={item.score > 0.8 ? 'green' : 'orange'}>相似度: {(item.score * 100).toFixed(1)}%</Tag>}
+                                                        </div>}
+                                                    >
+                                                        <Paragraph ellipsis={{ rows: 3, expandable: true, symbol: '展开' }} className="text-xs text-gray-600 mb-0">
+                                                            {item.content}
+                                                        </Paragraph>
+                                                    </Card>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                        )}
-                    </div>
-                </div>
-            </div>
+                        </div>
+                    )
+                },
+                {
+                    key: '2',
+                    label: 'RAG 参数配置',
+                    children: <RAGConfigPanel />
+                }
+            ]} />
 
             {/* 上传模态框 */}
             <Modal

@@ -1,7 +1,7 @@
 import React from 'react';
 import {
     List, Avatar, Input, Button, Badge,
-    Tag, Divider, Space, Tooltip
+    Tag, Divider, Space, Tooltip, Modal, Typography
 } from 'antd';
 import {
     SendOutlined,
@@ -14,10 +14,19 @@ import {
     FileTextOutlined,
     MedicineBoxOutlined,
     FileAddOutlined,
-    ThunderboltOutlined
+    ThunderboltOutlined,
+    AudioOutlined,
+    PhoneOutlined,
+    ExpandOutlined,
+    AudioMutedOutlined
 } from '@ant-design/icons';
 
+const { Text } = Typography;
+
 const DoctorConsultationPage: React.FC = () => {
+    // Video Call State
+    const [videoVisible, setVideoVisible] = React.useState(false);
+
     // 模拟会话列表
     const conversations = [
         { id: 1, name: '李阿姨', content: '医生，我昨晚吃的药今天感觉胃不太舒服...', time: '10:30', unread: 2, avatar: 'https://api.dicebear.com/7.x/miniavs/svg?seed=1' },
@@ -81,11 +90,60 @@ const DoctorConsultationPage: React.FC = () => {
                         <Tag color="blue">高血压复诊</Tag>
                     </div>
                     <Space>
-                        <Button icon={<VideoCameraOutlined />}>视频通话</Button>
+                        <Button type="primary" danger shape="round" icon={<VideoCameraOutlined />} onClick={() => setVideoVisible(true)}>视频问诊</Button>
                         <Button icon={<FileTextOutlined />}>查看档案</Button>
                         <Button type="text" icon={<MoreOutlined />} />
                     </Space>
                 </div>
+
+                {/* Video Call Modal */}
+                <Modal
+                    open={videoVisible}
+                    onCancel={() => setVideoVisible(false)}
+                    footer={null}
+                    width={800}
+                    centered
+                    closable={false}
+                    bodyStyle={{ padding: 0, backgroundColor: '#000', borderRadius: '8px', overflow: 'hidden' }}
+                >
+                    <div className="relative h-[500px] flex flex-col">
+                        {/* Remote Stream Mock */}
+                        <div className="flex-1 bg-gray-900 relative flex items-center justify-center">
+                            <img
+                                src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80"
+                                alt="Patient Video"
+                                className="w-full h-full object-cover opacity-80"
+                            />
+                            <div className="absolute top-4 left-4 bg-black/50 px-3 py-1 rounded text-white text-sm flex items-center gap-2">
+                                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                                00:12:45
+                            </div>
+                        </div>
+
+                        {/* Local Stream Mock */}
+                        <div className="absolute top-4 right-4 w-32 h-48 bg-gray-800 rounded-lg border-2 border-white/20 shadow-lg overflow-hidden">
+                            <img
+                                src="https://api.dicebear.com/7.x/avataaars/svg?seed=DrSmith"
+                                className="w-full h-full object-cover bg-gray-700"
+                            />
+                        </div>
+
+                        {/* Controls */}
+                        <div className="h-20 bg-gray-900/90 flex items-center justify-center gap-6 absolute bottom-0 w-full backdrop-blur-sm">
+                            <Button shape="circle" size="large" icon={<AudioMutedOutlined />} className="bg-gray-700 border-none text-white hover:bg-gray-600" />
+                            <Button shape="circle" size="large" icon={<VideoCameraOutlined />} className="bg-gray-700 border-none text-white hover:bg-gray-600" />
+                            <Button
+                                shape="circle"
+                                size="large"
+                                icon={<PhoneOutlined rotate={135} />}
+                                className="bg-red-600 border-none text-white hover:bg-red-700 scale-125 mx-4"
+                                onClick={() => setVideoVisible(false)}
+                            />
+                            <Button shape="circle" size="large" icon={<FileAddOutlined />} className="bg-gray-700 border-none text-white hover:bg-gray-600" />
+                            <Button shape="circle" size="large" icon={<ExpandOutlined />} className="bg-gray-700 border-none text-white hover:bg-gray-600" />
+                        </div>
+                    </div>
+                </Modal>
 
                 {/* 消息区域 */}
                 <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50/50">

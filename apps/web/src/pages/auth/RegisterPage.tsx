@@ -12,7 +12,6 @@ interface RegisterFormValues {
     password: string;
     confirmPassword: string;
     phone: string;
-    realName?: string;
     userType: 1 | 2;
 }
 
@@ -33,7 +32,6 @@ const RegisterPage: React.FC = () => {
                 password: values.password,
                 phone: values.phone,
                 userType: values.userType,
-                realName: values.realName,
             };
 
             const response = await registerMutation.mutateAsync(params);
@@ -105,12 +103,6 @@ const RegisterPage: React.FC = () => {
                         ]}
                     >
                         <Input prefix={<UserOutlined />} placeholder="用户名" />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="realName"
-                    >
-                        <Input prefix={<UserOutlined />} placeholder="真实姓名（选填）" />
                     </Form.Item>
 
                     <Form.Item

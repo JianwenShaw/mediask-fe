@@ -322,6 +322,22 @@ const DoctorPage: React.FC = () => {
                     </Row>
                     <Row gutter={16}>
                         <Col span={12}>
+                            <Form.Item name="role" label="系统角色" initialValue="doctor" help="科室主任拥有排班管理权限">
+                                <Select>
+                                    <Select.Option value="doctor">普通医生</Select.Option>
+                                    <Select.Option value="dept_manager">科室主任</Select.Option>
+                                    <Select.Option value="admin">管理员</Select.Option>
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item name="qualification" label="执业证书编码" rules={[{ required: true, message: '请输入15位执业证书编码' }]}>
+                                <Input placeholder="例如: 110110000001234" />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                    <Row gutter={16}>
+                        <Col span={12}>
                             <Form.Item name="joinDate" label="入职日期">
                                 <DatePicker className="w-full" />
                             </Form.Item>

@@ -38,7 +38,6 @@ export interface RegisterParams {
     password: string;
     phone: string;
     userType: number;
-    realName?: string;
 }
 
 /**
@@ -109,11 +108,11 @@ export const authApi = {
      * 用户注册
      * POST /api/v1/auth/register
      */
-    register: async (params: RegisterParams): Promise<ApiResponse<{}>> => {
+    register: async (params: RegisterParams): Promise<ApiResponse<LoginResponseData>> => {
         const httpClient = createHttpClient({
             baseURL: API_BASE_URL,
         });
-        return httpClient.requestRaw({
+        return httpClient.requestRaw<LoginResponseData>({
             url: '/v1/auth/register',
             method: 'POST',
             data: params,
