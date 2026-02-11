@@ -35,6 +35,18 @@ interface Department {
 }
 
 // --- Mock Data ---
+const hospitalInfo = {
+    name: 'MediAsk 智慧医疗中心',
+    level: '三级甲等',
+    address: '北京市朝阳区朝阳北路101号',
+    phone: '010-88888888',
+    description: 'MediAsk 智慧医疗中心是一所集医疗、教学、科研、预防、康复为一体的大型综合性医院。拥有先进的医疗设备和优秀的医疗团队，致力于为患者提供高质量的医疗服务。',
+    images: [
+        'https://images.unsplash.com/photo-1587351021759-3e566b9af923?auto=format&fit=crop&q=80&w=300&h=200',
+        'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=300&h=200'
+    ]
+};
+
 const initialDepartments: Department[] = [
     {
         key: '1',
@@ -89,6 +101,9 @@ const HospitalPage: React.FC = () => {
     const [form] = Form.useForm();
     const [searchText, setSearchText] = useState('');
     const [editingKey, setEditingKey] = useState<string | null>(null);
+    const [hospitalEditVisible, setHospitalEditVisible] = useState(false);
+    const [hospitalForm] = Form.useForm();
+    const [currentHospital, setCurrentHospital] = useState(hospitalInfo);
 
     // --- Handlers ---
     const handleAdd = () => {

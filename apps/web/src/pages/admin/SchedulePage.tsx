@@ -9,7 +9,14 @@ import {
     Space,
     Avatar,
     Segmented,
-    Statistic
+    Statistic,
+    Modal,
+    Form,
+    Checkbox,
+    Radio,
+    message,
+    Row,
+    Col
 } from 'antd';
 import {
     LeftOutlined,
@@ -18,7 +25,9 @@ import {
     ExportOutlined,
     PlusOutlined,
     UserOutlined,
-    PrinterOutlined
+    PrinterOutlined,
+    AppstoreAddOutlined,
+    InfoCircleOutlined
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { useSchedules } from '../../hooks/useSchedule';
@@ -48,6 +57,9 @@ const AdminSchedulePage: React.FC = () => {
     const [currentDate, setCurrentDate] = useState<Dayjs>(dayjs());
     const [selectedDept, setSelectedDept] = useState<number | 'all'>('all');
     const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
+    const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+    const [batchForm] = Form.useForm();
+    const [selectedDoctors, setSelectedDoctors] = useState<number[]>([]);
 
     const dateRange = useMemo(() => {
         const start = viewMode === 'week' ? currentDate.startOf('week') : currentDate.startOf('month');
@@ -231,7 +243,15 @@ const AdminSchedulePage: React.FC = () => {
                 <Space size="middle">
                     <Button icon={<PrinterOutlined />}>打印</Button>
                     <Button icon={<ExportOutlined />}>导出数据</Button>
-                    <Button type="primary" size="large" icon={<PlusOutlined />} className="shadow-sm">智能排班</Button>
+                    <Button
+                        type="primary"
+                        size="large"
+                        icon={<AppstoreAddOutlined />}
+                        onClick={() => setIsBatchModalOpen(true)}
+                        className="shadow-sm"
+                    >
+                        批量排班
+                    </Button>
                 </Space>
             </div>
 
@@ -355,6 +375,123 @@ const AdminSchedulePage: React.FC = () => {
                     </div>
                 );
             })()}
+
+            {/* 批量排班 Modal */}
+            <Modal
+                title={
+                    <Space>
+                        <AppstoreAddOutlined className="text-blue-600" />
+                        <span>批量排班设置</span>
+                    </Space>
+                }
+                open={isBatchModalOpen}
+                onCancel={() => setIsBatchModalOpen(false)}
+                onOk={() => {
+                    batchForm.validateFields().then(values => {
+                        message.success('批量排班任务已提交，系统处理中...');
+                        setIsBatchModalOpen(false);
+                    });
+                }}
+                width={700}
+                centered
+            >
+                <div className="bg-blue-50 p-4 rounded-lg mb-6 flex items-start gap-3 text-blue-800 text-sm">
+                    <InfoCircleOutlined className="mt-0.5" />
+                    <div>
+                        批量排班功能可以快速为多名医生在指定时间段内生成统一规则的排班计划。
+                        <div className="mt-1 text-blue-600/80">
+                            注意：生成的排班如果与现有排班冲突，将会提示冲突详情。
+                        </div>
+                    </div>
+                </div>
+
+                <Form
+                    form={batchForm}
+                    layout="vertical"
+                    initialValues={{
+                        period: ['1', '2'],
+                        slots: 30,
+                        repeat: 'workdays'
+                    }}
+                >
+                    <Row gutter={24}>
+                        <Col span={12}>
+                            <Form.Item
+                                name="dateRange"
+                                label="排班日期范围"
+                                rules={[{ required: true, message: '请选择日期范围' }]}
+                            >
+                                <DatePicker.RangePicker className="w-full" />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item name="repeat" label="重复规则">
+                                <Radio.Group buttonStyle="solid">
+                                    <Radio.Button value="daily">每天</Radio.Button>
+                                    <Radio.Button value="workdays">工作日</Radio.Button>
+                                    <Radio.Button value="custom">自定义</Radio.Button>
+                                </Radio.Group>
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Form.Item
+                        name="doctors"
+                        label="选择医生"
+                        rules={[{ required: true, message: '请至少选择一名医生' }]}
+                    >
+                        <Select
+                            mode="multiple"
+                            placeholder="请选择要排班的医生"
+                            style={{ width: '100%' }}
+                            maxTagCount="responsive"
+                            options={doctors.map(d => ({ label: d.name, value: d.id }))}
+                        />
+                    </Form.Item>
+
+                    <Row gutter={24}>
+                        <Col span={24}>
+                            <Form.Item name="period" label="出诊时段" rules={[{ required: true }]}>
+                                <Checkbox.Group className="w-full">
+                                    <div className="grid grid-cols-3 gap-4">
+                                        <div className="p-3 border rounded-lg hover:border-blue-300 transition-colors cursor-pointer bg-blue-50/30">
+                                            <Checkbox value="1">
+                                                <span className="font-medium text-gray-700">上午</span>
+                                                <div className="text-xs text-gray-400 mt-1">08:00 - 12:00</div>
+                                            </Checkbox>
+                                        </div>
+                                        <div className="p-3 border rounded-lg hover:border-orange-300 transition-colors cursor-pointer bg-orange-50/30">
+                                            <Checkbox value="2">
+                                                <span className="font-medium text-gray-700">下午</span>
+                                                <div className="text-xs text-gray-400 mt-1">14:00 - 17:00</div>
+                                            </Checkbox>
+                                        </div>
+                                        <div className="p-3 border rounded-lg hover:border-purple-300 transition-colors cursor-pointer bg-purple-50/30">
+                                            <Checkbox value="3">
+                                                <span className="font-medium text-gray-700">晚上</span>
+                                                <div className="text-xs text-gray-400 mt-1">18:00 - 23:00</div>
+                                            </Checkbox>
+                                        </div>
+                                    </div>
+                                </Checkbox.Group>
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Row gutter={24}>
+                        <Col span={12}>
+                            <Form.Item name="slots" label="默认号源数" rules={[{ required: true }]}>
+                                <Input suffix="人次" type="number" />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item name="room" label="默认诊室">
+                                <Input placeholder="例如：门诊楼302室" />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                </Form>
+            </Modal>
 
             <style>{`
         .schedule-table .ant-table-thead > tr > th {

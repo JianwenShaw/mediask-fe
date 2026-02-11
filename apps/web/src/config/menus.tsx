@@ -77,11 +77,11 @@ export const DOCTOR_MENU_ITEMS: MenuProps['items'] = [
         icon: <CalendarOutlined />,
         label: '我的排班',
     },
-    {
-        key: '/doctor/knowledge',
-        icon: <ReadOutlined />,
-        label: '医学知识库',
-    },
+    // {
+    //     key: '/doctor/knowledge',
+    //     icon: <ReadOutlined />,
+    //     label: '医学知识库',
+    // },
     {
         key: '/doctor/emr',
         icon: <FileTextOutlined />,

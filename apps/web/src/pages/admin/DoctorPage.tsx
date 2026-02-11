@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Avatar, Select, Drawer, Form,
-    Row, Col, message, Badge, Tooltip, DatePicker, Dropdown, Tabs, Rate, List, Calendar
+    Row, Col, message, Badge, Tooltip, DatePicker, Dropdown, Tabs, Rate, List, Calendar,
+    Descriptions, Card
 } from 'antd';
 import type { TableProps } from 'antd';
 import {
@@ -16,7 +17,8 @@ import {
     SyncOutlined,
     ScheduleOutlined,
     InfoCircleOutlined,
-    StarOutlined
+    StarOutlined,
+    FileTextOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -98,7 +100,7 @@ const DoctorPage: React.FC = () => {
     };
 
     const drawerFooter = (
-        <div className="flex justify-end gap-3 px-4 py-3 border-t">
+        <div className="flex justify-end gap-3 px-4 py-3 border-t bg-gray-50">
             <Button onClick={() => setIsDrawerOpen(false)}>取消</Button>
             <Button type="primary" onClick={() => {
                 form.validateFields().then(values => {
@@ -115,6 +117,92 @@ const DoctorPage: React.FC = () => {
                 });
             }}>提交</Button>
         </div>
+    );
+
+    // Render doctor detail content
+    const DoctorDetailContent = ({ doctor }: { doctor: Doctor }) => (
+        <Tabs
+            defaultActiveKey="1"
+            items={[
+                {
+                    key: '1',
+                    label: '基本信息',
+                    children: (
+                        <div className="py-2">
+                            <Descriptions bordered column={1}>
+                                <Descriptions.Item label="姓名">{doctor.name}</Descriptions.Item>
+                                <Descriptions.Item label="工号">{doctor.id}</Descriptions.Item>
+                                <Descriptions.Item label="职称">{doctor.title}</Descriptions.Item>
+                                <Descriptions.Item label="科室">{doctor.department}</Descriptions.Item>
+                                <Descriptions.Item label="联系电话">{doctor.phone}</Descriptions.Item>
+                                <Descriptions.Item label="入职时间">{doctor.joinDate}</Descriptions.Item>
+                                <Descriptions.Item label="状态">
+                                    <Badge status="success" text="在职" />
+                                </Descriptions.Item>
+                            </Descriptions>
+                        </div>
+                    )
+                },
+                {
+                    key: '2',
+                    label: '资质证书',
+                    children: (
+                        <div className="py-2">
+                            <div className="grid grid-cols-2 gap-4">
+                                <Card size="small" title="医师资格证" cover={<div className="h-32 bg-gray-100 flex items-center justify-center text-gray-400"><FileTextOutlined style={{ fontSize: 24 }} /></div>}>
+                                    <div className="flex justify-between items-center text-xs text-gray-500">
+                                        <span>编号: 201234567890</span>
+                                        <Tag color="green">已核验</Tag>
+                                    </div>
+                                </Card>
+                                <Card size="small" title="医师执业证" cover={<div className="h-32 bg-gray-100 flex items-center justify-center text-gray-400"><FileTextOutlined style={{ fontSize: 24 }} /></div>}>
+                                    <div className="flex justify-between items-center text-xs text-gray-500">
+                                        <span>编号: 110123456789</span>
+                                        <Tag color="green">已核验</Tag>
+                                    </div>
+                                </Card>
+                                <Card size="small" className="border-dashed flex items-center justify-center h-full min-h-[180px] cursor-pointer hover:border-blue-500 transition-colors">
+                                    <div className="text-center text-gray-400">
+                                        <PlusOutlined style={{ fontSize: 20 }} />
+                                        <div className="mt-2">上传新证书</div>
+                                    </div>
+                                </Card>
+                            </div>
+                        </div>
+                    )
+                },
+                {
+                    key: '3',
+                    label: '系统权限',
+                    children: (
+                        <div className="py-2">
+                            <List
+                                header={<div className="font-medium text-gray-700">已授权功能模块</div>}
+                                bordered
+                                dataSource={[
+                                    '患者接诊 (查看/编辑)',
+                                    '电子病历 (写入)',
+                                    '处方开具 (需要二次审核)',
+                                    '排班查询'
+                                ]}
+                                renderItem={(item) => (
+                                    <List.Item>
+                                        <Space>
+                                            <CheckCircleOutlined className="text-green-500" />
+                                            {item}
+                                        </Space>
+                                    </List.Item>
+                                )}
+                            />
+                            <div className="mt-4 p-3 bg-orange-50 rounded text-orange-600 text-sm">
+                                <InfoCircleOutlined className="mr-2" />
+                                敏感权限变更需要管理员审批
+                            </div>
+                        </div>
+                    )
+                }
+            ]}
+        />
     );
 
     const columns: TableProps<Doctor>['columns'] = [
@@ -202,7 +290,8 @@ const DoctorPage: React.FC = () => {
                 <Dropdown menu={{
                     items: [
                         { key: 'detail', label: '查看详情', icon: <InfoCircleOutlined />, onClick: () => handleViewDetail(record) },
-                        { key: 'edit', label: '编辑信息', icon: <EditOutlined /> },
+                        { key: 'edit', label: '资质管理', icon: <FileTextOutlined />, onClick: () => handleViewDetail(record) },
+                        { key: 'permission', label: '权限配置', icon: <StarOutlined />, onClick: () => handleViewDetail(record) },
                         { key: 'schedule', label: '排班管理', icon: <ScheduleOutlined /> },
                         { type: 'divider' },
                         { key: 'stop', label: '停用账号', icon: <StopOutlined />, danger: true },

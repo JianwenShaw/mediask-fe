@@ -154,8 +154,18 @@ const mockChunks: ChunkPreview[] = [
 ];
 
 const KnowledgePage: React.FC = () => {
+    const [activeCategory, setActiveCategory] = useState('all'); // Filter state
     const [documents] = useState<KnowledgeDoc[]>(initialDocs);
     const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
+    // Categories
+    const categories = [
+        { key: 'all', label: '全部文档', count: documents.length },
+        { key: '指南', label: '临床指南', count: documents.filter(d => d.category === '临床指南').length },
+        { key: '教材', label: '医学教材', count: documents.filter(d => d.category === '医学教材').length },
+        { key: '规范', label: '药品规范', count: documents.filter(d => d.category === '药品规范').length },
+        { key: '其他', label: '未分类', count: 0 },
+    ];
 
     // Drawer & Search States
     const [drawerVisible, setDrawerVisible] = useState(false);
@@ -200,6 +210,22 @@ const KnowledgePage: React.FC = () => {
                     </div>
                 </Space>
             ),
+        },
+        {
+            title: '分类',
+            dataIndex: 'category',
+            key: 'category',
+            render: (tag) => <Tag>{tag}</Tag>,
+        },
+        {
+            title: '审核状态', // Added audit status column
+            key: 'audit',
+            width: 120,
+            render: (_, record) => (
+                record.status === 'indexed'
+                    ? <Badge status="success" text="已发布" />
+                    : <Badge status="processing" text="审核中" />
+            )
         },
         {
             title: '处理状态 / 进度',
@@ -248,147 +274,161 @@ const KnowledgePage: React.FC = () => {
         },
     ];
 
-    return (
-        <div className="h-full flex flex-col space-y-4 bg-white p-4 rounded-lg">
-            <Tabs defaultActiveKey="1" items={[
-                {
-                    key: '1',
-                    label: '知识库管理',
-                    children: (
-                        <div className="flex flex-col space-y-4">
-                            {/* 顶部核心指标 */}
-                            <div className="grid grid-cols-4 gap-4">
-                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                                    <Statistic title="知识库文档总数" value={182} prefix={<FileTextOutlined />} />
-                                </Card>
-                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                                    <Statistic title="总向量切片数 (Chunks)" value={45200} prefix={<DatabaseOutlined />} />
-                                </Card>
-                                <Card bordered={false} size="small" className="shadow-none border border-gray-100">
-                                    <Statistic title="平均检索延迟" value={120} suffix="ms" prefix={<ThunderboltOutlined className="text-yellow-500" />} />
-                                </Card>
-                                <Card bordered={false} size="small" className="shadow-none border border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50">
-                                    <div className="flex justify-between items-center h-full">
-                                        <div>
-                                            <div className="text-gray-500 text-xs">向量数据库状态</div>
-                                            <div className="text-green-600 font-bold flex items-center gap-1">
-                                                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                                                Running
-                                            </div>
-                                        </div>
-                                        <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setIsUploadModalOpen(true)}>
-                                            上传文档
-                                        </Button>
-                                    </div>
-                                </Card>
-                            </div>
+    const [activeTab, setActiveTab] = useState('1');
 
-                            <div className="flex gap-4 items-start h-full">
-                                {/* 左侧：文档管理列表 */}
-                                <div className="flex-1 bg-white rounded-lg p-4 shadow-sm border border-gray-100 min-h-[500px]">
-                                    <div className="flex justify-between items-center mb-4">
-                                        <Title level={5} style={{ margin: 0 }}>文档索引管理</Title>
-                                        <Space>
-                                            <Input prefix={<SearchOutlined />} placeholder="搜索文档" className="w-48" />
-                                            <Button icon={<ReloadOutlined />}>刷新</Button>
-                                        </Space>
+    return (
+        <div className="p-6 h-full flex flex-col">
+            <div className="flex justify-between items-center mb-6">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800">医疗知识库管理</h1>
+                    <p className="text-gray-500 text-sm mt-1">管理 RAG 系统的核心知识资产，监控索引构建状态。</p>
+                </div>
+                <Space>
+                    <Button icon={<SyncOutlined />} onClick={() => message.success('索引状态已更新')}>刷新状态</Button>
+                    <Button type="primary" icon={<InboxOutlined />} onClick={() => setIsUploadModalOpen(true)}>
+                        上传新文档
+                    </Button>
+                </Space>
+            </div>
+
+            <Row gutter={24} className="flex-1">
+                {/* Left Sidebar for Categories */}
+                <Col span={5}>
+                    <Card className="h-full shadow-sm" bodyStyle={{ padding: '12px' }} title="文档分类">
+                        <List
+                            dataSource={categories}
+                            renderItem={item => (
+                                <List.Item
+                                    className={`cursor-pointer hover:bg-gray-50 rounded-lg px-3 transition-colors ${activeCategory === item.key ? 'bg-blue-50 text-blue-600 font-medium' : ''}`}
+                                    onClick={() => setActiveCategory(item.key)}
+                                >
+                                    <div className="flex justify-between w-full">
+                                        <span>{item.label}</span>
+                                        <Tag bordered={false} className="m-0">{item.count}</Tag>
                                     </div>
-                                    <Table
-                                        columns={columns}
-                                        dataSource={documents}
-                                        pagination={{ pageSize: 6 }}
-                                        rowKey="key"
+                                </List.Item>
+                            )}
+                        />
+                        <Divider style={{ margin: '12px 0' }} />
+                        <div className="px-2">
+                            <div className="text-xs text-gray-400 mb-2">管理工具</div>
+                            <Button type="dashed" block size="small" icon={<PlusOutlined />}>新建分类</Button>
+                            <Button type="text" block size="small" className="text-left mt-1" icon={<CheckCircleOutlined />}>审核列队 (3)</Button>
+                        </div>
+                    </Card>
+                </Col>
+
+                {/* Right Content */}
+                <Col span={19}>
+                    <Card
+                        className="shadow-sm h-full flex flex-col"
+                        bodyStyle={{ flex: 1, display: 'flex', flexDirection: 'column' }}
+                    >
+                        <Tabs
+                            activeKey={activeTab}
+                            onChange={setActiveTab}
+                            items={[
+                                { key: '1', label: <span><DatabaseOutlined /> 文档列表</span> },
+                                { key: '2', label: <span><ExperimentOutlined /> 检索测试</span> },
+                                { key: '3', label: <span><RobotOutlined /> 参数配置</span> },
+                            ]}
+                        />
+
+                        {activeTab === '1' && (
+                            <div className="animate-fade-in flex-1">
+                                <Table
+                                    columns={columns}
+                                    dataSource={activeCategory === 'all' ? documents : documents.filter(d => d.category.includes(categories.find(c => c.key === activeCategory)?.label?.substring(0, 2) || ''))}
+                                    rowKey="key"
+                                    pagination={{ pageSize: 8 }}
+                                />
+                            </div>
+                        )}
+
+                        {activeTab === '2' && (
+                            <div className="animate-fade-in max-w-4xl mx-auto w-full py-8">
+                                <div className="mb-8 text-center">
+                                    <h2 className="text-xl font-medium mb-4">检索效果测试</h2>
+                                    <Input.Search
+                                        placeholder="输入医疗问题进行语义检索测试..."
+                                        allowClear
+                                        enterButton="开始检索"
+                                        size="large"
+                                        onSearch={handleTestSearch}
+                                        loading={isSearching}
+                                        className="max-w-2xl"
                                     />
                                 </div>
 
-                                {/* 右侧：语义检索实验室 */}
-                                <div className="w-96 bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col h-[600px]">
-                                    <div className="p-4 border-b border-gray-100 bg-gray-50/50 rounded-t-lg">
-                                        <div className="font-semibold flex items-center gap-2">
-                                            <ExperimentOutlined className="text-purple-600" /> 语义检索实验室
-                                        </div>
-                                        <div className="text-xs text-gray-400 mt-1">模拟 AI 问答，测试知识库召回效果</div>
-                                    </div>
-
-                                    <div className="p-4 border-b border-gray-100">
-                                        <Input.Search
-                                            placeholder="输入测试问题，例如：高血压症状"
-                                            enterButton={<Button type="primary" icon={<SearchOutlined />}>检索</Button>}
-                                            size="large"
-                                            value={testQuery}
-                                            onChange={e => setTestQuery(e.target.value)}
-                                            onSearch={handleTestSearch}
-                                            loading={isSearching}
-                                        />
-                                    </div>
-
-                                    <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
-                                        {!isSearching && searchResults.length === 0 ? (
-                                            <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                                                <RobotOutlined style={{ fontSize: 40, marginBottom: 10, opacity: 0.5 }} />
-                                                <div>暂无测试结果</div>
-                                                <div className="text-xs mt-1">请输入问题以测试召回质量</div>
-                                            </div>
-                                        ) : (
-                                            <div className="space-y-3">
-                                                <div className="text-xs text-gray-500 mb-2">
-                                                    检索到 {searchResults.length} 个相关片段 (耗时 128ms)
+                                <List
+                                    header={<div className="font-semibold text-gray-500">检索结果预览 (Top K=3)</div>}
+                                    bordered
+                                    dataSource={searchResults}
+                                    renderItem={(item, index) => (
+                                        <List.Item>
+                                            <div className="w-full">
+                                                <div className="flex justify-between items-center mb-2">
+                                                    <Tag color="blue">Chunk #{item.id}</Tag>
+                                                    <span className="text-xs text-gray-400">Score: {item.score?.toFixed(4)}</span>
                                                 </div>
-                                                {searchResults.map((item, idx) => (
-                                                    <Card
-                                                        key={idx}
-                                                        size="small"
-                                                        bordered={false}
-                                                        className="shadow-sm border border-indigo-100"
-                                                        title={<div className="flex justify-between text-xs">
-                                                            <Tag color="blue">Chunk #{item.id}</Tag>
-                                                            {item.score && <Tag color={item.score > 0.8 ? 'green' : 'orange'}>相似度: {(item.score * 100).toFixed(1)}%</Tag>}
-                                                        </div>}
-                                                    >
-                                                        <Paragraph ellipsis={{ rows: 3, expandable: true, symbol: '展开' }} className="text-xs text-gray-600 mb-0">
-                                                            {item.content}
-                                                        </Paragraph>
-                                                    </Card>
-                                                ))}
+                                                <div className="p-3 bg-gray-50 rounded text-gray-700 text-sm leading-6">
+                                                    {item.content}
+                                                </div>
+                                                <div className="mt-2 text-right">
+                                                    <Tag className="mr-0">{item.token} tokens</Tag>
+                                                </div>
                                             </div>
-                                        )}
-                                    </div>
-                                </div>
+                                        </List.Item>
+                                    )}
+                                />
                             </div>
-                        </div>
-                    )
-                },
-                {
-                    key: '2',
-                    label: 'RAG 参数配置',
-                    children: <RAGConfigPanel />
-                }
-            ]} />
+                        )}
 
-            {/* 上传模态框 */}
+                        {activeTab === '3' && <RAGConfigPanel />}
+                    </Card>
+                </Col>
+            </Row>
+
             <Modal
-                title="上传知识库文档"
+                title="上传文档"
                 open={isUploadModalOpen}
+                onOk={() => setIsUploadModalOpen(false)}
                 onCancel={() => setIsUploadModalOpen(false)}
-                footer={null}
-                width={500}
             >
                 <div className="p-4">
                     <Dragger
                         name="file"
                         multiple={true}
-                        height={180}
+                        action="https://run.mocky.io/v3/435e224c-44fb-4773-9faf-380c5e6a2188"
+                        onChange={(info) => {
+                            const { status } = info.file;
+                            if (status === 'done') {
+                                // message.success(`${info.file.name} 上传成功.`);
+                            } else if (status === 'error') {
+                                // message.error(`${info.file.name} 上传失败.`);
+                            }
+                        }}
                     >
                         <p className="ant-upload-drag-icon">
-                            <InboxOutlined className="text-blue-500" />
+                            <InboxOutlined />
                         </p>
                         <p className="ant-upload-text">点击或拖拽文件到此区域上传</p>
-                        <p className="ant-upload-hint">支持 PDF, Word, Markdown 格式。单个文件不超过 50MB。</p>
+                        <p className="ant-upload-hint">
+                            支持 PDF, Word, Markdown, TXT 等格式。
+                        </p>
                     </Dragger>
+
+                    <div className="mt-4">
+                        <div className="mb-2 font-medium">设置分类</div>
+                        <Select style={{ width: '100%' }} placeholder="选择文档分类" options={[
+                            { label: '临床指南', value: '指南' },
+                            { label: '医学教材', value: '教材' },
+                            { label: '药品规范', value: '规范' },
+                        ]} />
+                    </div>
                 </div>
             </Modal>
 
-            {/* 文档详情抽屉 */}
             <Drawer
                 title={currentDoc?.name}
                 placement="right"
@@ -398,13 +438,20 @@ const KnowledgePage: React.FC = () => {
             >
                 {currentDoc && (
                     <div className="space-y-6">
-                        <div className="bg-gray-50 p-4 rounded-lg">
-                            <Descriptions column={2} size="small">
-                                <Descriptions.Item label="文件类型"><Tag>{currentDoc.type}</Tag></Descriptions.Item>
+                        <div>
+                            <div className="flex justify-between items-start mb-4">
+                                <div>
+                                    <Tag color="blue" className="mb-2">{currentDoc.category}</Tag>
+                                    <h3 className="text-lg font-bold">{currentDoc.name}</h3>
+                                </div>
+                                <Button href={currentDoc.url} target="_blank" icon={<FilePdfOutlined />}>
+                                    下载源文件
+                                </Button>
+                            </div>
+                            <Descriptions column={2} size="small" bordered>
+                                <Descriptions.Item label="文件ID">{currentDoc.key}</Descriptions.Item>
                                 <Descriptions.Item label="文件大小">{currentDoc.size}</Descriptions.Item>
-                                <Descriptions.Item label="索引状态">
-                                    <Badge status={currentDoc.status === 'indexed' ? 'success' : 'processing'} text={currentDoc.status === 'indexed' ? '已索引' : '处理中'} />
-                                </Descriptions.Item>
+                                <Descriptions.Item label="上传时间">{currentDoc.uploadedAt}</Descriptions.Item>
                                 <Descriptions.Item label="Token总数">{currentDoc.tokenCount}</Descriptions.Item>
                             </Descriptions>
                         </div>
@@ -452,3 +499,5 @@ const KnowledgePage: React.FC = () => {
 };
 
 export default KnowledgePage;
+
+

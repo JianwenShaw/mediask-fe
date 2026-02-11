@@ -4,6 +4,7 @@ import { Spin } from 'antd';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import RouteError from '../components/common/RouteError';
 
 // Lazy load layouts
 const AdminLayout = lazy(() => import("../layouts/AdminLayout"));
@@ -24,7 +25,7 @@ const DoctorDashboardPage = lazy(() => import("../pages/doctor/DashboardPage"));
 const DoctorPatientPage = lazy(() => import("../pages/doctor/PatientPage"));
 const DoctorConsultationPage = lazy(() => import("../pages/doctor/ConsultationPage"));
 const DoctorSchedulePage = lazy(() => import("../pages/doctor/SchedulePage"));
-const DoctorKnowledgePage = lazy(() => import("../pages/doctor/KnowledgePage"));
+// const DoctorKnowledgePage = lazy(() => import("../pages/doctor/KnowledgePage"));
 const DoctorEMRPage = lazy(() => import("../pages/doctor/EMRPage"));
 const DoctorPrescriptionPage = lazy(() => import("../pages/doctor/PrescriptionPage"));
 
@@ -63,6 +64,7 @@ export const router = createBrowserRouter([
     },
     {
         path: "/admin",
+        errorElement: <RouteError />,
         element: (
             <ProtectedRoute allowedRoles={['admin']}>
                 <SuspenseLayout><AdminLayout /></SuspenseLayout>
@@ -109,6 +111,7 @@ export const router = createBrowserRouter([
     },
     {
         path: "/doctor",
+        errorElement: <RouteError />,
         element: (
             <ProtectedRoute allowedRoles={['doctor']}>
                 <SuspenseLayout><DoctorLayout /></SuspenseLayout>
@@ -135,10 +138,10 @@ export const router = createBrowserRouter([
                 path: "schedule",
                 element: <SuspenseLayout><DoctorSchedulePage /></SuspenseLayout>,
             },
-            {
-                path: "knowledge",
-                element: <SuspenseLayout><DoctorKnowledgePage /></SuspenseLayout>,
-            },
+            // {
+            //     path: "knowledge",
+            //     element: <SuspenseLayout><DoctorKnowledgePage /></SuspenseLayout>,
+            // },
             {
                 path: "emr",
                 element: <SuspenseLayout><DoctorEMRPage /></SuspenseLayout>,
