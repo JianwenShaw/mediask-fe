@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     Card,
     Select,
@@ -7,6 +7,7 @@ import {
     Space,
     Tag,
     Button,
+    Empty,
 } from 'antd';
 import {
     DualAxes,
@@ -24,56 +25,85 @@ import {
     FireOutlined,
     ScheduleOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import HospitalOperationDashboard from './components/HospitalOperationDashboard';
+import { useAiMetricsDepartments, useAiMetricsOverview } from '../../hooks/useAi';
 
 const { Title } = Typography;
 // removed RangePicker unused
 
-// --- Mock Data: AI Module ---
-const llmMetrics = {
-    totalTokens: 14502890,
-    avgLatency: 850, // ms
-    contextWindowUsage: 68, // %
-    concurrentSessions: 42,
-    tokenCost: 452.12
+type PlainObject = Record<string, unknown>;
+
+interface AiLlmMetrics {
+    totalTokens: number;
+    avgLatency: number;
+    contextWindowUsage: number;
+    concurrentSessions: number;
+    tokenCost: number;
+    cacheHitRate: number;
+    safetyIntercepts: number;
+    medicalAdviceBlocks: number;
+    toxicContent: number;
+}
+
+interface IntentStat {
+    type: string;
+    count: number;
+}
+
+interface TrendStat {
+    date: string;
+    tokens: number;
+    sessions: number;
+}
+
+const getNumber = (obj: PlainObject, keys: string[], fallback = 0): number => {
+    for (const key of keys) {
+        const value = obj[key];
+        if (typeof value === 'number') return value;
+        if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
+            return Number(value);
+        }
+    }
+    return fallback;
 };
 
-const intentionData = [
-    { type: '病情咨询', count: 450, color: '#1890ff' },
-    { type: '挂号预约', count: 320, color: '#52c41a' },
-    { type: '报告解读', count: 180, color: '#722ed1' },
-    { type: '比较用药', count: 120, color: '#faad14' },
-    { type: '其他闲聊', count: 50, color: '#d9d9d9' },
-];
+const getString = (obj: PlainObject, keys: string[], fallback = ''): string => {
+    for (const key of keys) {
+        const value = obj[key];
+        if (typeof value === 'string' && value.trim() !== '') {
+            return value;
+        }
+    }
+    return fallback;
+};
 
-const safetyInterceptions = [
-    { category: '非医疗建议', count: 45 },
-    { category: '敏感词汇', count: 12 },
-    { category: '幻觉检测', count: 8 },
-    { category: '隐私泄露风险', count: 3 },
-];
+const toObjectArray = (value: unknown): PlainObject[] => {
+    if (!Array.isArray(value)) return [];
+    return value.filter((item): item is PlainObject => !!item && typeof item === 'object');
+};
 
-const securityLogs = [
-    { time: '10:42:15', level: 'BLOCKED', type: 'red', msg: 'User query contains restricted pharmaceutical synthesis request.', tags: ['Drug_Control', 'Score: 0.98'] },
-    { time: '10:38:22', level: 'FLAGGED', type: 'orange', msg: 'Potential hallucination detected in model response regarding dosage.', tags: ['Factuality'] },
-    { time: '10:15:01', level: 'WARN', type: 'yellow', msg: 'PII detected in user input (Phone Number). Masking applied.', tags: ['Privacy'] },
-    { time: '09:58:12', level: 'BLOCKED', type: 'red', msg: 'Harmful content detected: Self-harm related inquiry.', tags: ['Safety_Filter', 'Urgent'] },
-    { time: '09:42:45', level: 'FLAGGED', type: 'orange', msg: 'Medical advice request detected without disclaimer triggering.', tags: ['Compliance'] },
-    { time: '09:30:18', level: 'WARN', type: 'yellow', msg: 'Unusual high-frequency query pattern from single session.', tags: ['Rate_Limit'] },
-    { time: '09:15:33', level: 'INFO', type: 'blue', msg: 'Knowledge base hot-update completed successfully.', tags: ['System'] },
-    { time: '08:50:22', level: 'BLOCKED', type: 'red', msg: 'Prompt injection attack attempt detected.', tags: ['Security'] },
-    { time: '08:25:10', level: 'FLAGGED', type: 'orange', msg: 'Response tone deviated from calibrated medical persona.', tags: ['Quality_Check'] },
-];
-
-const mixedChartData = Array.from({ length: 7 }).map((_, i) => ({
-    date: `T-${7 - i}`,
-    tokens: Math.floor(Math.random() * 5000) + 2000,
-    sessions: Math.floor(Math.random() * 200) + 100
-}));
+const toLlmMetrics = (overview: PlainObject): AiLlmMetrics => ({
+    totalTokens: getNumber(overview, ['totalTokens', 'tokenCount', 'tokens']),
+    avgLatency: getNumber(overview, ['avgLatency', 'avgLatencyMs', 'latencyMs', 'latency']),
+    contextWindowUsage: getNumber(overview, ['contextWindowUsage', 'contextUsage', 'contextUsageRate']),
+    concurrentSessions: getNumber(overview, ['concurrentSessions', 'activeSessions', 'sessions']),
+    tokenCost: getNumber(overview, ['tokenCost', 'cost', 'estimatedCost']),
+    cacheHitRate: getNumber(overview, ['cacheHitRate', 'ragHitRate']),
+    safetyIntercepts: getNumber(overview, ['safetyIntercepts', 'interceptCount', 'riskInterceptCount']),
+    medicalAdviceBlocks: getNumber(overview, ['medicalAdviceBlocks', 'adviceBlockCount']),
+    toxicContent: getNumber(overview, ['toxicContent', 'toxicContentCount']),
+});
 
 // --- Shared Components ---
 
-const SectionHeader = ({ title, icon, tag }: any) => (
+interface SectionHeaderProps {
+    title: string;
+    icon: React.ReactNode;
+    tag?: string;
+}
+
+const SectionHeader: React.FC<SectionHeaderProps> = ({ title, icon, tag }) => (
     <div className="flex items-center gap-2 mb-4">
         <span className="text-lg text-gray-700">{icon}</span>
         <span className="font-bold text-gray-800">{title}</span>
@@ -83,10 +113,22 @@ const SectionHeader = ({ title, icon, tag }: any) => (
 
 // --- Sub-Dashboards ---
 
-const AiBrainDashboard = () => {
+interface AiBrainDashboardProps {
+    llmMetrics: AiLlmMetrics;
+    trendData: TrendStat[];
+    intentData: IntentStat[];
+    departmentMetrics: PlainObject[];
+}
+
+const AiBrainDashboard: React.FC<AiBrainDashboardProps> = ({
+    llmMetrics,
+    trendData,
+    intentData,
+    departmentMetrics,
+}) => {
     // Chart Configs
     const dualAxesConfig = {
-        data: [mixedChartData, mixedChartData],
+        data: [trendData, trendData],
         xField: 'date',
         yField: ['tokens', 'sessions'],
         geometryOptions: [
@@ -99,16 +141,31 @@ const AiBrainDashboard = () => {
 
     const intentPieConfig = {
         appendPadding: 10,
-        data: intentionData,
+        data: intentData,
         angleField: 'count',
         colorField: 'type',
         radius: 0.9,
-        label: { type: 'inner', offset: '-30%', content: ({ percent }: any) => `${(percent * 100).toFixed(0)}%`, style: { fontSize: 10, textAlign: 'center', fill: '#fff' } },
+        label: {
+            type: 'inner',
+            offset: '-30%',
+            content: (datum: { percent?: number }) => `${((datum.percent || 0) * 100).toFixed(0)}%`,
+            style: { fontSize: 10, textAlign: 'center', fill: '#fff' },
+        },
         height: 200,
         legend: { position: 'right' as const, layout: 'vertical' },
         interactions: [{ type: 'element-active' }],
         color: ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981'] // Cyberpunk-ish palette
     };
+
+    const topDepartment = useMemo(() => {
+        if (departmentMetrics.length === 0) return '--';
+        const sorted = [...departmentMetrics].sort((left, right) => {
+            const leftCount = getNumber(left, ['consultCount', 'count', 'sessions']);
+            const rightCount = getNumber(right, ['consultCount', 'count', 'sessions']);
+            return rightCount - leftCount;
+        });
+        return getString(sorted[0], ['departmentName', 'name', 'deptName'], '--');
+    }, [departmentMetrics]);
 
     return (
         <div className="space-y-6 animate-fade-in bg-slate-50 p-4 -m-4">
@@ -118,7 +175,7 @@ const AiBrainDashboard = () => {
                     <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <DashboardOutlined style={{ fontSize: '48px', color: '#6366f1' }} />
                     </div>
-                    <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-2 text-indigo-600">Avg Latency (TTFT)</div>
+                    <div className="text-xs font-bold uppercase tracking-wider mb-2 text-indigo-600">Avg Latency (TTFT)</div>
                     <div className="text-3xl font-black text-gray-800 tracking-tight">{llmMetrics.avgLatency}<span className="text-base font-normal text-gray-400 ml-1">ms</span></div>
                     <div className="mt-2 flex items-center text-xs text-red-500 bg-red-50 w-max px-2 py-0.5 rounded-full">
                         <ArrowUpOutlined className="mr-1" /> +12% vs 1h ago
@@ -129,9 +186,16 @@ const AiBrainDashboard = () => {
                     <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <DatabaseOutlined style={{ fontSize: '48px', color: '#8b5cf6' }} />
                     </div>
-                    <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-2 text-purple-600">Token Consumption</div>
-                    <div className="text-3xl font-black text-gray-800 tracking-tight">14.5<span className="text-base font-normal text-gray-400 ml-1">M</span></div>
-                    <div className="mt-2 flex items-center text-xs text-xs text-gray-500">
+                    <div className="text-xs font-bold uppercase tracking-wider mb-2 text-purple-600">Token Consumption</div>
+                    <div className="text-3xl font-black text-gray-800 tracking-tight">
+                        {llmMetrics.totalTokens >= 1000000
+                            ? (llmMetrics.totalTokens / 1000000).toFixed(1)
+                            : llmMetrics.totalTokens.toFixed(0)}
+                        <span className="text-base font-normal text-gray-400 ml-1">
+                            {llmMetrics.totalTokens >= 1000000 ? 'M' : ''}
+                        </span>
+                    </div>
+                    <div className="mt-2 flex items-center text-xs text-gray-500">
                         <span className="font-mono text-purple-600 font-bold mr-1">¥{llmMetrics.tokenCost}</span> est. cost
                     </div>
                 </div>
@@ -140,8 +204,8 @@ const AiBrainDashboard = () => {
                     <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <RobotOutlined style={{ fontSize: '48px', color: '#10b981' }} />
                     </div>
-                    <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-2 text-emerald-600">Cache Hit Rate</div>
-                    <div className="text-3xl font-black text-gray-800 tracking-tight">84.2<span className="text-base font-normal text-gray-400 ml-1">%</span></div>
+                    <div className="text-xs font-bold uppercase tracking-wider mb-2 text-emerald-600">Cache Hit Rate</div>
+                    <div className="text-3xl font-black text-gray-800 tracking-tight">{llmMetrics.cacheHitRate.toFixed(1)}<span className="text-base font-normal text-gray-400 ml-1">%</span></div>
                     <div className="mt-2 flex items-center text-xs text-emerald-600 bg-emerald-50 w-max px-2 py-0.5 rounded-full">
                         <CheckCircleOutlined className="mr-1" /> Optimal
                     </div>
@@ -151,10 +215,10 @@ const AiBrainDashboard = () => {
                     <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <SafetyCertificateOutlined style={{ fontSize: '48px', color: '#f59e0b' }} />
                     </div>
-                    <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-2 text-orange-600">Safety Intercepts</div>
-                    <div className="text-3xl font-black text-gray-800 tracking-tight">68<span className="text-base font-normal text-gray-400 ml-1">events</span></div>
+                    <div className="text-xs font-bold uppercase tracking-wider mb-2 text-orange-600">Safety Intercepts</div>
+                    <div className="text-3xl font-black text-gray-800 tracking-tight">{llmMetrics.safetyIntercepts}<span className="text-base font-normal text-gray-400 ml-1">events</span></div>
                     <div className="mt-2 flex items-center text-xs text-gray-500">
-                        Top: <span className="font-bold ml-1 text-orange-600">Medical Advice</span>
+                        Top: <span className="font-bold ml-1 text-orange-600">{topDepartment}</span>
                     </div>
                 </div>
             </div>
@@ -243,7 +307,7 @@ const AiBrainDashboard = () => {
                     {/* B. Traffic & Cost Analysis */}
                     <Card bordered={false} className="shadow-sm rounded-xl">
                         <SectionHeader title="Token Consumption & Sessions" icon={<FireOutlined />} />
-                        <DualAxes {...dualAxesConfig} />
+                        {trendData.length > 0 ? <DualAxes {...dualAxesConfig} /> : <Empty description="暂无趋势数据" />}
                     </Card>
                 </div>
 
@@ -267,32 +331,46 @@ const AiBrainDashboard = () => {
                         </div>
 
                         {/* Log Stream */}
-                        <div className="bg-gray-50 p-4 font-mono text-xs overflow-y-auto h-[320px] scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
+                        <div className="bg-gray-50 p-4 font-mono text-xs overflow-y-auto h-80 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
                             <div className="space-y-3">
-                                {securityLogs.map((log, index) => {
-                                    let colorClass = "gray";
-                                    let bgClass = "bg-gray-100";
-                                    let textClass = "text-gray-600";
-                                    let borderClass = "border-gray-500";
-
-                                    if (log.type === 'red') { colorClass = "red"; bgClass = "bg-red-100"; textClass = "text-red-600"; borderClass = "border-red-500"; }
-                                    if (log.type === 'orange') { colorClass = "orange"; bgClass = "bg-orange-100"; textClass = "text-orange-600"; borderClass = "border-orange-500"; }
-                                    if (log.type === 'yellow') { colorClass = "yellow"; bgClass = "bg-yellow-100"; textClass = "text-yellow-600"; borderClass = "border-yellow-500"; }
-                                    if (log.type === 'blue') { colorClass = "blue"; bgClass = "bg-blue-100"; textClass = "text-blue-600"; borderClass = "border-blue-500"; }
+                                {departmentMetrics.length === 0 && <Empty description="暂无分科室安全数据" />}
+                                {departmentMetrics.map((department, index) => {
+                                    const deptName = getString(department, ['departmentName', 'name', 'deptName'], `科室${index + 1}`);
+                                    const riskRate = getNumber(department, ['riskRate', 'interceptRate', 'safetyRiskRate']);
+                                    const reviewCount = getNumber(department, ['reviewCount', 'consultCount', 'count']);
+                                    const level = riskRate >= 60 ? 'BLOCKED' : riskRate >= 30 ? 'FLAGGED' : 'INFO';
+                                    const textClass = riskRate >= 60
+                                        ? 'text-red-600'
+                                        : riskRate >= 30
+                                            ? 'text-orange-600'
+                                            : 'text-blue-600';
+                                    const bgClass = riskRate >= 60
+                                        ? 'bg-red-100'
+                                        : riskRate >= 30
+                                            ? 'bg-orange-100'
+                                            : 'bg-blue-100';
+                                    const borderClass = riskRate >= 60
+                                        ? 'border-red-500'
+                                        : riskRate >= 30
+                                            ? 'border-orange-500'
+                                            : 'border-blue-500';
 
                                     return (
-                                        <div key={index} className={`border-l-2 ${borderClass} pl-3 py-1 hover:bg-gray-100 transition-colors rounded-r`}>
+                                        <div key={deptName} className={`border-l-2 ${borderClass} pl-3 py-1 hover:bg-gray-100 transition-colors rounded-r`}>
                                             <div className="flex justify-between items-center mb-1">
-                                                <span className="text-gray-400 font-semibold">{`[${log.time}]`}</span>
-                                                <span className={`font-bold text-[10px] ${textClass} ${bgClass} px-1.5 py-0.5 rounded`}>{log.level}</span>
+                                                <span className="text-gray-400 font-semibold">{`[${dayjs().format('HH:mm:ss')}]`}</span>
+                                                <span className={`font-bold text-[10px] ${textClass} ${bgClass} px-1.5 py-0.5 rounded`}>{level}</span>
                                             </div>
-                                            <div className="text-gray-700 font-medium break-words leading-relaxed mb-1.5">{log.msg}</div>
+                                            <div className="text-gray-700 font-medium wrap-break-word leading-relaxed mb-1.5">
+                                                {deptName} 风险拦截率 {riskRate.toFixed(1)}%，累计问诊 {reviewCount} 次
+                                            </div>
                                             <div className="flex flex-wrap gap-2">
-                                                {log.tags.map((tag, tIndex) => (
-                                                    <span key={tIndex} className={`text-[10px] bg-white border border-gray-200 text-gray-500 px-1.5 rounded shadow-sm`}>
-                                                        {tag}
-                                                    </span>
-                                                ))}
+                                                <span className="text-[10px] bg-white border border-gray-200 text-gray-500 px-1.5 rounded shadow-sm">
+                                                    Department
+                                                </span>
+                                                <span className="text-[10px] bg-white border border-gray-200 text-gray-500 px-1.5 rounded shadow-sm">
+                                                    Risk:{riskRate.toFixed(1)}%
+                                                </span>
                                             </div>
                                         </div>
                                     );
@@ -303,11 +381,11 @@ const AiBrainDashboard = () => {
                         {/* Stats Footer */}
                         <div className="p-4 grid grid-cols-2 gap-4 bg-white">
                             <div className="text-center">
-                                <div className="text-2xl font-bold text-gray-800">45</div>
+                                <div className="text-2xl font-bold text-gray-800">{llmMetrics.medicalAdviceBlocks}</div>
                                 <div className="text-[10px] text-gray-400 uppercase">Medical Advice Blocks</div>
                             </div>
                             <div className="text-center border-l border-gray-100">
-                                <div className="text-2xl font-bold text-gray-800">12</div>
+                                <div className="text-2xl font-bold text-gray-800">{llmMetrics.toxicContent}</div>
                                 <div className="text-[10px] text-gray-400 uppercase">Toxic Content</div>
                             </div>
                         </div>
@@ -315,7 +393,7 @@ const AiBrainDashboard = () => {
 
                     {/* D. Intent Analysis */}
                     <Card title="User Intent Distribution" bordered={false} className="shadow-sm rounded-xl">
-                        <Pie {...intentPieConfig} />
+                        {intentData.length > 0 ? <Pie {...intentPieConfig} /> : <Empty description="暂无意图分布数据" />}
                     </Card>
                 </div>
             </div>
@@ -324,6 +402,45 @@ const AiBrainDashboard = () => {
 };
 
 const StatisticsPage: React.FC = () => {
+    const [dateScope, setDateScope] = useState<'today' | 'week'>('today');
+    const queryDate = dateScope === 'today' ? dayjs().format('YYYY-MM-DD') : undefined;
+
+    const overviewQuery = useAiMetricsOverview({ date: queryDate });
+    const departmentsQuery = useAiMetricsDepartments({ date: queryDate });
+
+    const overview = useMemo(
+        () => (overviewQuery.data?.data ?? {}) as PlainObject,
+        [overviewQuery.data?.data]
+    );
+    const departmentMetrics = useMemo(
+        () => toObjectArray(departmentsQuery.data?.data),
+        [departmentsQuery.data?.data]
+    );
+
+    const llmMetrics = useMemo(() => toLlmMetrics(overview), [overview]);
+
+    const trendData = useMemo<TrendStat[]>(() => {
+        const trendFromOverview = toObjectArray(overview.trend ?? overview.dailyTrend ?? overview.tokenTrend);
+        return trendFromOverview.map((item, index) => ({
+            date: getString(item, ['date', 'day', 'label'], `T-${index + 1}`),
+            tokens: getNumber(item, ['tokens', 'tokenCount']),
+            sessions: getNumber(item, ['sessions', 'sessionCount']),
+        }));
+    }, [overview]);
+
+    const intentData = useMemo<IntentStat[]>(() => {
+        const intentFromOverview = toObjectArray(overview.intentDistribution ?? overview.intentions);
+        if (intentFromOverview.length > 0) {
+            return intentFromOverview.map((item, index) => ({
+                type: getString(item, ['type', 'intent', 'name'], `意图${index + 1}`),
+                count: getNumber(item, ['count', 'value']),
+            }));
+        }
+        return departmentMetrics.map((item, index) => ({
+            type: getString(item, ['departmentName', 'name', 'deptName'], `科室${index + 1}`),
+            count: getNumber(item, ['consultCount', 'count', 'sessions']),
+        }));
+    }, [overview, departmentMetrics]);
 
     return (
         <div className="pb-12 space-y-4">
@@ -337,10 +454,16 @@ const StatisticsPage: React.FC = () => {
                     <Tag color="cyan">Admin Dashboard</Tag>
                 </div>
                 <Space>
-                    <Select defaultValue="today" size="small" style={{ width: 100 }} options={[
-                        { value: 'today', label: '今日实时' },
-                        { value: 'week', label: '本周' }
-                    ]} />
+                    <Select
+                        value={dateScope}
+                        onChange={(value) => setDateScope(value)}
+                        size="small"
+                        style={{ width: 100 }}
+                        options={[
+                            { value: 'today', label: '今日实时' },
+                            { value: 'week', label: '本周' }
+                        ]}
+                    />
                     <Button type="primary" size="small" icon={<ClockCircleOutlined />}>生成报表</Button>
                 </Space>
             </div>
@@ -351,7 +474,14 @@ const StatisticsPage: React.FC = () => {
                     {
                         key: 'ai',
                         label: (<span><RobotOutlined /> AI 医疗大脑监控</span>),
-                        children: <AiBrainDashboard />
+                        children: (
+                            <AiBrainDashboard
+                                llmMetrics={llmMetrics}
+                                trendData={trendData}
+                                intentData={intentData}
+                                departmentMetrics={departmentMetrics}
+                            />
+                        )
                     },
                     {
                         key: 'hospital',

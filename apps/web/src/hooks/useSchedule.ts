@@ -8,6 +8,9 @@ import {
     type CloseScheduleParams,
     type DeleteScheduleParams,
     type BatchDeleteScheduleParams,
+    type CreateScheduleTemplateParams,
+    type UpdateScheduleTemplateParams,
+    type GenerateScheduleFromTemplateParams,
 } from '../services/schedule';
 
 // ============================================
@@ -23,6 +26,8 @@ export const scheduleKeys = {
     doctor: (doctorId: number) => [...scheduleKeys.all, 'doctor', doctorId] as const,
     available: (params: { date: string; periodCode: number }) =>
         [...scheduleKeys.all, 'available', params] as const,
+    templates: () => [...scheduleKeys.all, 'templates'] as const,
+    templateDetail: (templateId: number) => [...scheduleKeys.templates(), 'detail', templateId] as const,
 };
 
 // ============================================
@@ -76,6 +81,18 @@ export const useAvailableSchedules = (params: { date: string; periodCode: number
         queryKey: scheduleKeys.available(params),
         queryFn: () => scheduleApi.getAvailable(params as any),
         enabled: !!params.date && !!params.periodCode,
+    });
+};
+
+/**
+ * 获取排班模板详情
+ * GET /api/v1/schedule-templates/{templateId}
+ */
+export const useScheduleTemplateDetail = (templateId: number) => {
+    return useQuery({
+        queryKey: scheduleKeys.templateDetail(templateId),
+        queryFn: () => scheduleApi.getTemplateDetail(templateId),
+        enabled: !!templateId,
     });
 };
 
@@ -183,6 +200,66 @@ export const useBatchDeleteSchedules = () => {
         mutationFn: (params: BatchDeleteScheduleParams) => scheduleApi.batchDelete(params),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
+        },
+    });
+};
+
+/**
+ * 根据模板生成排班
+ * POST /api/v1/schedules/generate
+ */
+export const useGenerateScheduleFromTemplate = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (params: GenerateScheduleFromTemplateParams) =>
+            scheduleApi.generateFromTemplate(params),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
+        },
+    });
+};
+
+/**
+ * 创建排班模板
+ * POST /api/v1/schedule-templates
+ */
+export const useCreateScheduleTemplate = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (params: CreateScheduleTemplateParams) => scheduleApi.createTemplate(params),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.templates() });
+        },
+    });
+};
+
+/**
+ * 更新排班模板
+ * PUT /api/v1/schedule-templates/{templateId}
+ */
+export const useUpdateScheduleTemplate = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ templateId, params }: { templateId: number; params: UpdateScheduleTemplateParams }) =>
+            scheduleApi.updateTemplate(templateId, params),
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.templateDetail(variables.templateId) });
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.templates() });
+        },
+    });
+};
+
+/**
+ * 发布排班模板
+ * POST /api/v1/schedule-templates/{templateId}/publish
+ */
+export const usePublishScheduleTemplate = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (templateId: number) => scheduleApi.publishTemplate(templateId),
+        onSuccess: (_, templateId) => {
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.templateDetail(templateId) });
+            queryClient.invalidateQueries({ queryKey: scheduleKeys.templates() });
         },
     });
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     Table, Button, Input, Space, Tag, Avatar, Tabs, Card,
     Dropdown, Drawer, Descriptions, List, Timeline, Badge
@@ -16,6 +16,9 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import { useDoctorAppointmentsByRange } from '../../hooks/useAppointment';
+import { useAuthStore } from '../../store/useAuthStore';
+import type { AppointmentDetailResponse } from '../../services/appointment';
 
 dayjs.extend(relativeTime);
 
@@ -31,18 +34,66 @@ interface Patient {
     status: 'treatment' | 'recovered' | 'observation';
 }
 
-const mockPatients: Patient[] = [
-    { key: '1', id: 'P00001', name: '张伟', gender: '男', age: 45, phone: '13812345678', lastVisit: '2023-10-15', diagnosis: '高血压 I 期', status: 'treatment' },
-    { key: '2', id: 'P00002', name: '李芳', gender: '女', age: 32, phone: '13987654321', lastVisit: '2023-11-20', diagnosis: '上呼吸道感染', status: 'recovered' },
-    { key: '3', id: 'P00003', name: '王强', gender: '男', age: 58, phone: '13711223344', lastVisit: '2023-12-01', diagnosis: '冠心病', status: 'treatment' },
-    { key: '4', id: 'P00004', name: '赵敏', gender: '女', age: 28, phone: '13655667788', lastVisit: '2023-12-05', diagnosis: '慢性胃炎', status: 'observation' },
-    { key: '5', id: 'P00005', name: '刘洋', gender: '男', age: 10, phone: '15966778899', lastVisit: '2023-12-10', diagnosis: '支气管炎', status: 'treatment' },
-];
+const mapAppointmentStatusToPatientStatus = (
+    statusCode: AppointmentDetailResponse['statusCode']
+): Patient['status'] => {
+    if (statusCode === 3) return 'recovered';
+    if (statusCode === 2 || statusCode === 1) return 'treatment';
+    return 'observation';
+};
 
 const DoctorPatientPage: React.FC = () => {
+    const user = useAuthStore((state) => state.user);
+    const doctorId = Number(user?.id ?? 0);
+    const queryStartDate = dayjs().subtract(180, 'day').format('YYYY-MM-DD');
+    const queryEndDate = dayjs().format('YYYY-MM-DD');
+
+    const appointmentsQuery = useDoctorAppointmentsByRange(doctorId, {
+        startDate: queryStartDate,
+        endDate: queryEndDate,
+    });
+
     const [searchText, setSearchText] = useState('');
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [currentPatient, setCurrentPatient] = useState<Patient | null>(null);
+
+    const patientList = useMemo<Patient[]>(() => {
+        const appointments = appointmentsQuery.data?.data ?? [];
+        const map = new Map<number, AppointmentDetailResponse>();
+
+        appointments.forEach((item) => {
+            const existing = map.get(item.patientId);
+            if (!existing) {
+                map.set(item.patientId, item);
+                return;
+            }
+            const existingDateTime = dayjs(`${existing.apptDate} ${existing.apptTime || '00:00'}`);
+            const currentDateTime = dayjs(`${item.apptDate} ${item.apptTime || '00:00'}`);
+            if (currentDateTime.isAfter(existingDateTime)) {
+                map.set(item.patientId, item);
+            }
+        });
+
+        return Array.from(map.values()).map((item) => ({
+            key: String(item.patientId),
+            id: `P${String(item.patientId).padStart(5, '0')}`,
+            name: item.patientName || `患者${item.patientId}`,
+            gender: '男',
+            age: 0,
+            phone: '--',
+            lastVisit: item.apptDate,
+            diagnosis: item.chiefComplaint || item.statusDesc || '暂无诊断信息',
+            status: mapAppointmentStatusToPatientStatus(item.statusCode),
+        }));
+    }, [appointmentsQuery.data?.data]);
+
+    const filteredPatients = useMemo(() => {
+        const keyword = searchText.trim();
+        if (!keyword) return patientList;
+        return patientList.filter((item) =>
+            item.name.includes(keyword) || item.id.includes(keyword) || item.phone.includes(keyword)
+        );
+    }, [patientList, searchText]);
 
     const showMedicalRecord = (record: Patient) => {
         setCurrentPatient(record);
@@ -311,9 +362,10 @@ const DoctorPatientPage: React.FC = () => {
             <Card bordered={false} className="shadow-sm">
                 <Table
                     columns={columns}
-                    dataSource={mockPatients}
+                    dataSource={filteredPatients}
                     pagination={{ pageSize: 10 }}
                     rowSelection={{}}
+                    loading={appointmentsQuery.isLoading}
                 />
             </Card>
 

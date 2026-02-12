@@ -162,6 +162,61 @@ export interface BatchDeleteResponse {
     deletedCount: number;
 }
 
+/**
+ * 排班模板规则
+ */
+export interface ScheduleTemplateRuleRequest {
+    weekDay: number; // 1-7
+    periodCode: PeriodCode;
+    startTime: string; // HH:mm
+    endTime: string; // HH:mm
+    slotCapacity: number;
+    fee: number;
+}
+
+/**
+ * 创建排班模板请求
+ * POST /api/v1/schedule-templates
+ */
+export interface CreateScheduleTemplateParams {
+    doctorId: number;
+    templateName: string;
+    effectiveStartDate: string; // YYYY-MM-DD
+    effectiveEndDate: string; // YYYY-MM-DD
+    cancelDeadlineMinutes: number;
+    defaultFee: number;
+    rules: ScheduleTemplateRuleRequest[];
+}
+
+/**
+ * 更新排班模板请求
+ * PUT /api/v1/schedule-templates/{templateId}
+ */
+export interface UpdateScheduleTemplateParams {
+    templateName: string;
+    effectiveStartDate: string; // YYYY-MM-DD
+    effectiveEndDate: string; // YYYY-MM-DD
+    cancelDeadlineMinutes: number;
+    defaultFee: number;
+    status?: number;
+    rules: ScheduleTemplateRuleRequest[];
+}
+
+/**
+ * 根据模板生成排班请求
+ * POST /api/v1/schedules/generate
+ */
+export interface GenerateScheduleFromTemplateParams {
+    templateId: number;
+    startDate: string; // YYYY-MM-DD
+    endDate: string; // YYYY-MM-DD
+}
+
+/**
+ * 排班模板详情（后端文档未给出完整响应结构，先做宽松兼容）
+ */
+export type ScheduleTemplateDetail = Record<string, unknown>;
+
 // ============================================
 // 时段转换工具
 // ============================================
@@ -404,6 +459,88 @@ export const scheduleApi = {
             url: '/v1/schedules/batch',
             method: 'DELETE',
             params,
+        });
+    },
+
+    /**
+     * 根据模板生成排班
+     * POST /api/v1/schedules/generate
+     */
+    generateFromTemplate: async (
+        params: GenerateScheduleFromTemplateParams
+    ): Promise<ApiResponse<void>> => {
+        const httpClient = createHttpClient({
+            baseURL: API_BASE_URL,
+        });
+        return httpClient.requestRaw<void>({
+            url: '/v1/schedules/generate',
+            method: 'POST',
+            data: params,
+        });
+    },
+
+    /**
+     * 创建排班模板
+     * POST /api/v1/schedule-templates
+     */
+    createTemplate: async (
+        params: CreateScheduleTemplateParams
+    ): Promise<ApiResponse<ScheduleTemplateDetail>> => {
+        const httpClient = createHttpClient({
+            baseURL: API_BASE_URL,
+        });
+        return httpClient.requestRaw<ScheduleTemplateDetail>({
+            url: '/v1/schedule-templates',
+            method: 'POST',
+            data: params,
+        });
+    },
+
+    /**
+     * 查询排班模板详情
+     * GET /api/v1/schedule-templates/{templateId}
+     */
+    getTemplateDetail: async (
+        templateId: number
+    ): Promise<ApiResponse<ScheduleTemplateDetail>> => {
+        const httpClient = createHttpClient({
+            baseURL: API_BASE_URL,
+        });
+        return httpClient.requestRaw<ScheduleTemplateDetail>({
+            url: `/v1/schedule-templates/${templateId}`,
+            method: 'GET',
+        });
+    },
+
+    /**
+     * 更新排班模板
+     * PUT /api/v1/schedule-templates/{templateId}
+     */
+    updateTemplate: async (
+        templateId: number,
+        params: UpdateScheduleTemplateParams
+    ): Promise<ApiResponse<ScheduleTemplateDetail>> => {
+        const httpClient = createHttpClient({
+            baseURL: API_BASE_URL,
+        });
+        return httpClient.requestRaw<ScheduleTemplateDetail>({
+            url: `/v1/schedule-templates/${templateId}`,
+            method: 'PUT',
+            data: params,
+        });
+    },
+
+    /**
+     * 发布排班模板
+     * POST /api/v1/schedule-templates/{templateId}/publish
+     */
+    publishTemplate: async (templateId: number): Promise<ApiResponse<void>> => {
+        const httpClient = createHttpClient({
+            baseURL: API_BASE_URL,
+        });
+        return httpClient.requestRaw<void>({
+            url: `/v1/schedule-templates/${templateId}/publish`,
+            method: 'POST',
         });
     },
 };

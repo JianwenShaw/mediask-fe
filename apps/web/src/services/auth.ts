@@ -36,8 +36,12 @@ export interface LoginResponseData {
 export interface RegisterParams {
     username: string;
     password: string;
-    phone: string;
-    userType: number;
+    userType: number; // 1=管理员 2=医生 3=患者
+    gender: number; // 0=未知 1=男 2=女 (必填)
+    phone?: string;
+    realName?: string;
+    birthDate?: string; // YYYY-MM-DD
+    avatarUrl?: string;
 }
 
 /**
@@ -105,17 +109,28 @@ export const authApi = {
     },
 
     /**
-     * 用户注册
+     * 用户注册（开发测试用，表单缺失字段自动补默认值）
      * POST /api/v1/auth/register
      */
     register: async (params: RegisterParams): Promise<ApiResponse<LoginResponseData>> => {
         const httpClient = createHttpClient({
             baseURL: API_BASE_URL,
         });
+        // 补齐表单缺失的必填字段（开发测试用）
+        const payload = {
+            username: params.username,
+            password: params.password,
+            userType: params.userType,
+            gender: params.gender ?? 0, // 0=未知
+            phone: params.phone ?? '', // 空字符串
+            realName: params.realName ?? '', // 空字符串
+            birthDate: params.birthDate ?? '', // 空字符串
+            avatarUrl: params.avatarUrl ?? '', // 空字符串
+        };
         return httpClient.requestRaw<LoginResponseData>({
             url: '/v1/auth/register',
             method: 'POST',
-            data: params,
+            data: payload,
         });
     },
 

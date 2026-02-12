@@ -12,6 +12,7 @@ import {
     Statistic,
     Modal,
     Form,
+    Input,
     Checkbox,
     Radio,
     message,
@@ -30,7 +31,8 @@ import {
     InfoCircleOutlined
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
-import { useSchedules } from '../../hooks/useSchedule';
+import isBetween from 'dayjs/plugin/isBetween';
+import { useSchedules, useAutoSchedule } from '../../hooks/useSchedule';
 import {
     getPeriodLabel,
     getScheduleStatusColor,
@@ -45,7 +47,9 @@ const PERIOD_STYLES: Record<PeriodCode, { label: string; time: string; bg: strin
     3: { label: '晚上', time: '18:00 - 23:00', bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700' },
 };
 
-type ScheduleItem = ScheduleBase & {
+type ScheduleItem = Omit<ScheduleBase, 'periodCode'> & {
+    periodCode?: PeriodCode;
+    timePeriodDesc?: string;
     departmentId?: number;
     departmentName?: string;
     room?: string;
@@ -53,13 +57,15 @@ type ScheduleItem = ScheduleBase & {
     doctorAvatar?: string;
 };
 
+dayjs.extend(isBetween);
+
 const AdminSchedulePage: React.FC = () => {
     const [currentDate, setCurrentDate] = useState<Dayjs>(dayjs());
     const [selectedDept, setSelectedDept] = useState<number | 'all'>('all');
     const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
     const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
     const [batchForm] = Form.useForm();
-    const [selectedDoctors, setSelectedDoctors] = useState<number[]>([]);
+    const autoSchedule = useAutoSchedule();
 
     const dateRange = useMemo(() => {
         const start = viewMode === 'week' ? currentDate.startOf('week') : currentDate.startOf('month');
@@ -78,7 +84,10 @@ const AdminSchedulePage: React.FC = () => {
         pageSize: 200,
     });
 
-    const schedules: ScheduleItem[] = (scheduleQuery.data?.data?.list ?? []) as ScheduleItem[];
+    const schedules = useMemo(
+        () => (scheduleQuery.data?.data?.list ?? []) as unknown as ScheduleItem[],
+        [scheduleQuery.data?.data?.list]
+    );
 
     const doctors = useMemo(() => {
         const map = new Map<number, { id: number; name: string; title?: string; avatar?: string }>();
@@ -102,7 +111,9 @@ const AdminSchedulePage: React.FC = () => {
                 map.set(item.departmentId, item.departmentName);
             }
         });
-        const options = [{ label: '全部科室', value: 'all' as const }];
+        const options: Array<{ label: string; value: number | 'all' }> = [
+            { label: '全部科室', value: 'all' },
+        ];
         map.forEach((label, value) => {
             options.push({ label, value });
         });
@@ -144,17 +155,27 @@ const AdminSchedulePage: React.FC = () => {
 
         if (items.length === 0) {
             return (
-                <div className="group h-full min-h-[80px] flex items-center justify-center rounded-lg transition-all cursor-pointer hover:bg-gray-50 border border-transparent hover:border-dashed hover:border-gray-300">
+                <div className="group h-full min-h-20 flex items-center justify-center rounded-lg transition-all cursor-pointer hover:bg-gray-50 border border-transparent hover:border-dashed hover:border-gray-300">
                     <PlusOutlined className="text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
             );
         }
 
         return (
-            <div className="flex flex-col gap-2 min-h-[80px]">
+            <div className="flex flex-col gap-2 min-h-20">
                 {items.map(item => {
-                    const periodStyle = PERIOD_STYLES[item.periodCode];
-                    const periodLabel = item.periodDesc || getPeriodLabel(item.periodCode);
+                    // 兼容后端可能只返回 timePeriodDesc 而没有 periodCode 的情况
+                    let periodCode = item.periodCode;
+                    if (!periodCode && item.timePeriodDesc) {
+                        if (item.timePeriodDesc.includes('上')) periodCode = 1;
+                        else if (item.timePeriodDesc.includes('下')) periodCode = 2;
+                        else if (item.timePeriodDesc.includes('晚')) periodCode = 3;
+                    }
+                    // 如果仍然没有，默认为1（上午）以防崩溃，或不显示
+                    const safePeriodCode = periodCode || 1;
+
+                    const periodStyle = PERIOD_STYLES[safePeriodCode];
+                    const periodLabel = item.periodDesc || item.timePeriodDesc || getPeriodLabel(safePeriodCode);
                     const statusLabel = item.statusDesc || getScheduleStatusLabel(item.statusCode);
                     const booked = Math.max(0, item.totalSlots - item.availableSlots);
                     return (
@@ -197,7 +218,7 @@ const AdminSchedulePage: React.FC = () => {
             key: 'doctor',
             width: 200,
             fixed: 'left' as const,
-            render: (_: any, record: { id: number; name: string; title?: string; avatar?: string }) => (
+            render: (_: unknown, record: { id: number; name: string; title?: string; avatar?: string }) => (
                 <div className="flex items-center gap-3 pl-2">
                     <Avatar src={record.avatar} size={44} className="border-2 border-white shadow-sm">
                         {record.name?.slice(0, 1)}
@@ -228,7 +249,7 @@ const AdminSchedulePage: React.FC = () => {
                 key: day.format('YYYY-MM-DD'),
                 width: 170,
                 onCell: () => ({ style: { padding: '8px', verticalAlign: 'top', background: isToday ? '#fafafa' : undefined } }),
-                render: (_: any, record: { id: number }) => renderScheduleCell(record, day),
+                render: (_: unknown, record: { id: number }) => renderScheduleCell(record, day),
             };
         })
     ];
@@ -387,9 +408,41 @@ const AdminSchedulePage: React.FC = () => {
                 open={isBatchModalOpen}
                 onCancel={() => setIsBatchModalOpen(false)}
                 onOk={() => {
-                    batchForm.validateFields().then(values => {
-                        message.success('批量排班任务已提交，系统处理中...');
-                        setIsBatchModalOpen(false);
+                    batchForm.validateFields().then(async values => {
+                        try {
+                            const { dateRange, doctors, period, slots, repeat } = values;
+                            const startDate = dateRange[0].format('YYYY-MM-DD');
+                            const endDate = dateRange[1].format('YYYY-MM-DD');
+
+                            // 确定工作日配置
+                            let workDays: number[] = [1, 2, 3, 4, 5, 6, 7];
+                            if (repeat === 'workdays') {
+                                workDays = [1, 2, 3, 4, 5];
+                            }
+
+                            // 批量为每个医生调用自动排班接口
+                            const promises = doctors.map((doctorId: number) => {
+                                return autoSchedule.mutateAsync({
+                                    doctorId,
+                                    startDate,
+                                    endDate,
+                                    strategyName: 'periodic',
+                                    workDays,
+                                    timePeriodCodes: period.map((p: string) => Number(p) as PeriodCode),
+                                    slotsPerPeriod: Number(slots),
+                                    slotDurationMinutes: 15, // 默认 15 分钟，后续可做成配置项
+                                    excludeHolidays: false
+                                });
+                            });
+
+                            await Promise.all(promises);
+                            message.success(`成功为 ${doctors.length} 位医生创建排班`);
+                            setIsBatchModalOpen(false);
+                            batchForm.resetFields();
+                        } catch (error) {
+                            console.error('Batch schedule error:', error);
+                            // 错误信息通常由拦截器统一处理，这里可补充提示
+                        }
                     });
                 }}
                 width={700}

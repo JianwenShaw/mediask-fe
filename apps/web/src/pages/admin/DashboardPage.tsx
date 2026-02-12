@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card, Statistic, Row, Col, List, Avatar, Timeline, Button, Tag, Progress, Space, Table, Typography, Badge } from 'antd';
 import {
     ArrowUpOutlined,
@@ -15,36 +15,108 @@ import {
 } from '@ant-design/icons';
 import { Link } from 'react-router';
 import { Area, Pie } from '@ant-design/charts';
+import dayjs from 'dayjs';
+import { useSchedules } from '../../hooks/useSchedule';
+import type { ScheduleBase } from '../../services/schedule';
+import { useAiMetricsDepartments, useAiMetricsOverview } from '../../hooks/useAi';
 
 const { Title, Text } = Typography;
 
 const DashboardPage: React.FC = () => {
-    // --- Mock Data ---
+    const today = dayjs().format('YYYY-MM-DD');
+    const weekStart = dayjs().startOf('week').format('YYYY-MM-DD');
+    const weekEnd = dayjs().endOf('week').format('YYYY-MM-DD');
+
+    const todayScheduleQuery = useSchedules({ startDate: today, endDate: today, pageNum: 1, pageSize: 500 });
+    const weekScheduleQuery = useSchedules({ startDate: weekStart, endDate: weekEnd, pageNum: 1, pageSize: 1000 });
+    const aiOverviewQuery = useAiMetricsOverview({ date: today });
+    const aiDepartmentsQuery = useAiMetricsDepartments({ date: today });
+
+    const todaySchedules: ScheduleBase[] = useMemo(
+        () => (todayScheduleQuery.data?.data?.list ?? []) as unknown as ScheduleBase[],
+        [todayScheduleQuery.data?.data?.list]
+    );
+    const weekSchedules: ScheduleBase[] = useMemo(
+        () => (weekScheduleQuery.data?.data?.list ?? []) as unknown as ScheduleBase[],
+        [weekScheduleQuery.data?.data?.list]
+    );
+
+    const todayRegisterCount = useMemo(
+        () => todaySchedules.reduce((sum, item) => sum + Math.max(0, item.totalSlots - item.availableSlots), 0),
+        [todaySchedules]
+    );
+
+    const onlineDoctors = useMemo(() => {
+        const set = new Set<number>();
+        todaySchedules.forEach((item) => set.add(item.doctorId));
+        return set.size;
+    }, [todaySchedules]);
+
+    const aiOverview = (aiOverviewQuery.data?.data ?? {}) as Record<string, unknown>;
+    const aiServiceCount = Number(aiOverview['totalConsultations'] ?? aiOverview['consultCount'] ?? aiOverview['sessions'] ?? 0);
+    const prescriptionCount = Number(aiOverview['prescriptionCount'] ?? aiOverview['rxCount'] ?? 0);
+
+    const weekFlowData = useMemo(() => {
+        const days = Array.from({ length: 7 }).map((_, index) => dayjs(weekStart).add(index, 'day'));
+        return days.map((day) => {
+            const dateStr = day.format('YYYY-MM-DD');
+            const value = weekSchedules
+                .filter((item) => item.scheduleDate === dateStr)
+                .reduce((sum, item) => sum + Math.max(0, item.totalSlots - item.availableSlots), 0);
+            return {
+                day: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][day.day()],
+                value,
+            };
+        });
+    }, [weekSchedules, weekStart]);
+
+    const deptPieData = useMemo(() => {
+        const list = Array.isArray(aiDepartmentsQuery.data?.data) ? aiDepartmentsQuery.data?.data : [];
+        const fromAi = list
+            .map((item) => {
+                const obj = item as Record<string, unknown>;
+                return {
+                    type: String(obj['departmentName'] ?? obj['name'] ?? '未知科室'),
+                    value: Number(obj['consultCount'] ?? obj['count'] ?? obj['sessions'] ?? 0),
+                };
+            })
+            .filter((item) => item.value > 0);
+        if (fromAi.length > 0) return fromAi;
+
+        const deptMap = new Map<string, number>();
+        weekSchedules.forEach((item) => {
+            const key = (item as unknown as Record<string, unknown>)['departmentName'];
+            const deptName = typeof key === 'string' && key.trim() ? key : '其他科室';
+            deptMap.set(deptName, (deptMap.get(deptName) ?? 0) + Math.max(0, item.totalSlots - item.availableSlots));
+        });
+        return Array.from(deptMap.entries()).map(([type, value]) => ({ type, value }));
+    }, [aiDepartmentsQuery.data?.data, weekSchedules]);
+
     const activities = [
         {
-            title: '王医生 (心血管内科) 完成了 VIP 患者问诊',
-            time: '5分钟前',
+            title: `今日排班场次 ${todaySchedules.length} 场，已预约 ${todayRegisterCount} 人次`,
+            time: '实时',
             icon: <UserOutlined />,
             color: '#1890ff',
             status: 'success'
         },
         {
-            title: '系统监测到 API 响应延迟 > 500ms',
-            time: '12分钟前',
+            title: `本周排班累计 ${weekSchedules.length} 场，活跃医生 ${onlineDoctors} 位`,
+            time: '实时',
             icon: <BellOutlined />,
             color: '#faad14',
             status: 'warning'
         },
         {
-            title: '新增 3 种抗生素类药品录入',
-            time: '35分钟前',
+            title: `AI 预问诊服务调用 ${aiServiceCount || 0} 次`,
+            time: '实时',
             icon: <MedicineBoxOutlined />,
             color: '#52c41a',
             status: 'processing'
         },
         {
-            title: '张护士长 提交了本月排班表',
-            time: '1小时前',
+            title: `今日处方相关流水 ${prescriptionCount || 0} 单`,
+            time: '实时',
             icon: <CalendarOutlined />,
             color: '#722ed1',
             status: 'processing'
@@ -57,13 +129,20 @@ const DashboardPage: React.FC = () => {
         { title: '11月份全院医生考勤统计公示', date: '2023-11-01', type: '公告' },
     ];
 
-    const appointments = [
-        { key: '1', patient: '张伟', doctor: '李医生', dept: '骨科', time: '09:00', status: 'completed' },
-        { key: '2', patient: '王芳', doctor: '张专家', dept: '心内科', time: '09:30', status: 'processing' },
-        { key: '3', patient: '李娜', doctor: '王主任', dept: '儿科', time: '10:00', status: 'waiting' },
-        { key: '4', patient: '赵强', doctor: '刘医师', dept: '神经外科', time: '10:30', status: 'waiting' },
-        { key: '5', patient: '孙敏', doctor: '陈医生', dept: '皮肤科', time: '11:00', status: 'waiting' },
-    ];
+    const appointments = useMemo(() => {
+        return todaySchedules.slice(0, 10).map((item) => {
+            const periodDesc = (item as unknown as Record<string, unknown>)['timePeriodDesc'];
+            const deptName = (item as unknown as Record<string, unknown>)['departmentName'];
+            return {
+                key: String(item.id),
+                patient: '--',
+                doctor: item.doctorName || `医生${item.doctorId}`,
+                dept: typeof deptName === 'string' && deptName ? deptName : '--',
+                time: typeof periodDesc === 'string' && periodDesc ? periodDesc : '--',
+                status: item.statusCode === 0 ? 'completed' : item.statusCode === 1 ? 'processing' : 'waiting',
+            };
+        });
+    }, [todaySchedules]);
 
     const appointmentColumns = [
         { title: '患者姓名', dataIndex: 'patient', key: 'patient', render: (text: string) => <span className="font-medium">{text}</span> },
@@ -104,56 +183,56 @@ const DashboardPage: React.FC = () => {
                     <Card bordered={false} className="shadow-sm hover:shadow-md transition-shadow">
                         <Statistic
                             title={<span className="text-gray-500">今日挂号量</span>}
-                            value={1128}
+                            value={todayRegisterCount}
                             precision={0}
                             valueStyle={{ color: '#3f8600', fontWeight: 'bold' }}
                             prefix={<ArrowUpOutlined />}
                             suffix="人次"
                         />
-                        <div className="mt-3 text-xs text-gray-400">较昨日上涨 12.5%</div>
-                        <Progress percent={70} showInfo={false} strokeColor="#3f8600" size="small" className="mt-2" />
+                        <div className="mt-3 text-xs text-gray-400">来源：当日排班已预约号源</div>
+                        <Progress percent={Math.min(100, todayRegisterCount > 0 ? 100 : 0)} showInfo={false} strokeColor="#3f8600" size="small" className="mt-2" />
                     </Card>
                 </Col>
                 <Col xs={24} sm={12} lg={6}>
                     <Card bordered={false} className="shadow-sm hover:shadow-md transition-shadow">
                         <Statistic
                             title={<span className="text-gray-500">当前在线医生</span>}
-                            value={42}
+                            value={onlineDoctors}
                             precision={0}
                             valueStyle={{ color: '#1677ff', fontWeight: 'bold' }}
                             prefix={<TeamOutlined />}
-                            suffix="/ 50"
+                            suffix="位"
                         />
-                        <div className="mt-3 text-xs text-gray-400">接诊率 84%</div>
-                        <Progress percent={84} showInfo={false} strokeColor="#1677ff" size="small" className="mt-2" />
+                        <div className="mt-3 text-xs text-gray-400">来源：当日排班去重医生数</div>
+                        <Progress percent={Math.min(100, onlineDoctors > 0 ? 100 : 0)} showInfo={false} strokeColor="#1677ff" size="small" className="mt-2" />
                     </Card>
                 </Col>
                 <Col xs={24} sm={12} lg={6}>
                     <Card bordered={false} className="shadow-sm hover:shadow-md transition-shadow">
                         <Statistic
                             title={<span className="text-gray-500">今日处方流转</span>}
-                            value={530}
+                            value={prescriptionCount || 0}
                             precision={0}
                             valueStyle={{ color: '#cf1322', fontWeight: 'bold' }}
                             prefix={<MedicineBoxOutlined />}
                             suffix="单"
                         />
-                        <div className="mt-3 text-xs text-gray-400">电子处方占比 98%</div>
-                        <Progress percent={98} showInfo={false} strokeColor="#cf1322" size="small" className="mt-2" />
+                        <div className="mt-3 text-xs text-gray-400">来源：AI 指标总览</div>
+                        <Progress percent={Math.min(100, prescriptionCount > 0 ? 100 : 0)} showInfo={false} strokeColor="#cf1322" size="small" className="mt-2" />
                     </Card>
                 </Col>
                 <Col xs={24} sm={12} lg={6}>
                     <Card bordered={false} className="shadow-sm hover:shadow-md transition-shadow">
                         <Statistic
                             title={<span className="text-gray-500">AI 预问诊服务</span>}
-                            value={2893}
+                            value={aiServiceCount || 0}
                             precision={0}
                             valueStyle={{ color: '#722ed1', fontWeight: 'bold' }}
                             prefix={<SafetyCertificateOutlined />}
                             suffix="次"
                         />
-                        <div className="mt-3 text-xs text-gray-400">日均服务时长 3.5分钟</div>
-                        <Progress percent={45} showInfo={false} strokeColor="#722ed1" size="small" className="mt-2" />
+                        <div className="mt-3 text-xs text-gray-400">来源：AI 指标总览</div>
+                        <Progress percent={Math.min(100, aiServiceCount > 0 ? 100 : 0)} showInfo={false} strokeColor="#722ed1" size="small" className="mt-2" />
                     </Card>
                 </Col>
             </Row>
@@ -163,15 +242,7 @@ const DashboardPage: React.FC = () => {
                 <Col xs={24} lg={16}>
                     <Card title="本周接诊流量趋势" bordered={false} className="shadow-sm">
                         <Area
-                            data={[
-                                { day: '周一', value: 450 },
-                                { day: '周二', value: 600 },
-                                { day: '周三', value: 300 },
-                                { day: '周四', value: 750 },
-                                { day: '周五', value: 500 },
-                                { day: '周六', value: 800 },
-                                { day: '周日', value: 650 },
-                            ]}
+                            data={weekFlowData}
                             xField="day"
                             yField="value"
                             height={240}
@@ -214,7 +285,7 @@ const DashboardPage: React.FC = () => {
                             tooltip={{
                                 showMarkers: true,
                                 showCrosshairs: true,
-                                formatter: (data: any) => {
+                                formatter: (data: { value: number }) => {
                                     return { name: '接诊数', value: `${data.value}人次` };
                                 },
                             }}
@@ -231,12 +302,7 @@ const DashboardPage: React.FC = () => {
                     <Card title="科室接诊占比" bordered={false} className="shadow-sm h-full">
                         <Pie
                             appendPadding={10}
-                            data={[
-                                { type: '心血管内科', value: 35 },
-                                { type: '呼吸内科', value: 25 },
-                                { type: '儿科', value: 20 },
-                                { type: '其他科室', value: 20 },
-                            ]}
+                            data={deptPieData}
                             angleField="value"
                             colorField="type"
                             radius={0.8}
@@ -283,6 +349,7 @@ const DashboardPage: React.FC = () => {
                                 pagination={false}
                                 size="small"
                                 rowKey="key"
+                                loading={todayScheduleQuery.isLoading}
                             />
                         </Card>
 
